@@ -1,0 +1,71 @@
+void Estimate.UpdateVersionItems(int est_id)
+{
+	try
+	{
+		estRec = Estimate[ID == est_id];
+		if(estRec.count() > 0)
+		{
+			versionIds = List();
+			if(estRec.Deals != null)
+			{
+				versionIds = Estimate[Deals == estRec.Deals].ID.getAll();
+			}
+			if(versionIds.size() == 0)
+			{
+				versionIds.add(estRec.ID);
+			}
+			keyLines = Map();
+			for each  versionId in versionIds
+			{
+				occurrence = Map();
+				for each  costLine in Costing_Lineitem[Cost_Analysis == versionId] sort by ID
+				{
+					itemKey = ifnull(costLine.Work_Package,"").trim().toLowerCase();
+					if(costLine.SKU != null)
+					{
+						itemKey = itemKey + "|SKU|" + costLine.SKU.toString();
+					}
+					else
+					{
+						itemKey = itemKey + "|DESC|" + ifnull(costLine.Model,"").trim().toLowerCase() + "|" + ifnull(costLine.Item_Description,"").trim().toLowerCase();
+					}
+					itemCount = 1;
+					if(occurrence.containKey(itemKey))
+					{
+						itemCount = occurrence.get(itemKey).toLong() + 1;
+					}
+					occurrence.put(itemKey,itemCount);
+					fullKey = itemKey + "|" + itemCount;
+					lineList = List();
+					if(keyLines.containKey(fullKey))
+					{
+						lineList = keyLines.get(fullKey);
+					}
+					lineList.add(costLine.ID);
+					keyLines.put(fullKey,lineList);
+				}
+			}
+			for each  fullKey in keyLines.keys()
+			{
+				lineList = keyLines.get(fullKey);
+				for each  lineId in lineList
+				{
+					otherIds = List();
+					for each  otherId in lineList
+					{
+						if(otherId != lineId)
+						{
+							otherIds.add(otherId);
+						}
+					}
+					lineRec = Costing_Lineitem[ID == lineId];
+					lineRec.Version_Item=otherIds;
+				}
+			}
+		}
+	}
+	catch (e)
+	{
+		thisapp.Creator.log_addition(zoho.loginuser,"UpdateVersionItems","Error in Version Item update",est_id.toString(),e.toString(),"https://creator.zoho.com/appbuilder/2point0concepts/point0concepts/customFunction/Estimate.UpdateVersionItems/edit");
+	}
+}

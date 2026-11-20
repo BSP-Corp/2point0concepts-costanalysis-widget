@@ -1,0 +1,40 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "widget-demo",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "serve-app.js",
+        "4610"
+      ],
+      "port": 4610
+    },
+    {
+      "name": "ui-concepts",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "preview",
+        "--config",
+        "vite.concepts.config.js",
+        "--port",
+        "4620"
+      ],
+      "port": 4620
+    },
+    {
+      "name": "line-samples",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "preview",
+        "--config",
+        "vite.lines.config.js",
+        "--port",
+        "4640"
+      ],
+      "port": 4640
+    }
+  ]
+}

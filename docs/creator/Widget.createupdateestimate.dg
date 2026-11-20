@@ -1,0 +1,629 @@
+map Widget.createupdateestimate(string response)
+{
+    result = Map();
+    try 
+    {
+        estimateData = response.toMap().get("estimate");
+        action = ifnull(estimateData.get("action"),"").toString();
+        estimateId = ifnull(estimateData.get("estimate_id"),"").toString();
+        if(!estimateId.isNumber() || (action != "create" && action != "update" && action != "duplicate" && action != "status"))
+        {
+            result = {"status":"error","code":"INVALID","message":"Invalid action or estimate id"};
+        }
+        else if(action == "status")
+        {
+            statusEstimate = Estimate[ID == estimateId.toLong()];
+            statusName = ifnull(estimateData.get("status"),"").toString().trim();
+            newStatus = Status[Status_Name == statusName && Modules.contains("Quotation")];
+            previousStatus = "";
+            dealApproved = false;
+            if(statusEstimate.count() > 0)
+            {
+                if(statusEstimate.Status != null)
+                {
+                    previousStatusRec = Status[ID == statusEstimate.Status];
+                    if(previousStatusRec.count() > 0)
+                    {
+                        previousStatus = ifnull(previousStatusRec.Status_Name,"");
+                    }
+                }
+                if(statusEstimate.Deals != null)
+                {
+                    for each  otherVersion in Estimate[Deals == statusEstimate.Deals && ID != statusEstimate.ID]
+                    {
+                        if(otherVersion.Status != null)
+                        {
+                            otherStatusRec = Status[ID == otherVersion.Status];
+                            if(otherStatusRec.count() > 0)
+                            {
+                                otherLower = ifnull(otherStatusRec.Status_Name,"").toLowerCase();
+                                if(otherLower.contains("approv") || otherLower.contains("accept"))
+                                {
+                                    dealApproved = true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            previousLower = previousStatus.toLowerCase();
+            newLower = statusName.toLowerCase();
+            isLocked = false;
+            if(previousLower.contains("approv") || previousLower.contains("accept") || previousLower.contains("declin") || previousLower.contains("reject"))
+            {
+                isLocked = true;
+            }
+            isDecision = false;
+            if(newLower.contains("approv") || newLower.contains("accept") || newLower.contains("declin") || newLower.contains("reject"))
+            {
+                isDecision = true;
+            }
+            if(statusEstimate.count() == 0 || newStatus.count() == 0)
+            {
+                result = {"status":"error","code":"INVALID","message":"Unknown estimate or quote status: " + statusName};
+            }
+            else if(isLocked)
+            {
+                result = {"status":"error","code":"LOCKED","message":"This quotation version is already " + previousStatus + " and cannot be changed"};
+            }
+            else if(isDecision && dealApproved)
+            {
+                result = {"status":"error","code":"ALREADY_APPROVED","message":"Another version of this deal is already approved"};
+            }
+            else
+            {
+                statusUser = zoho.loginuser;
+                statusUserRec = Users[Email == zoho.loginuserid];
+                if(statusUserRec.count() > 0)
+                {
+                    statusUser = ifnull(statusUserRec.Name,statusUser);
+                }
+                previousStatusId = statusEstimate.Status;
+                statusEstimate.Status=newStatus.ID;
+                booksError = "";
+                try 
+                {
+                    thisapp.ZohoBooks.UpdateStsEstimate(statusEstimate.ID);
+                }               catch (booksStatusError)
+                {
+                    booksError = "Books estimate status: " + booksStatusError.toString();
+                    thisapp.Creator.log_addition(zoho.loginuser,"UpdateStsEstimate",Status[ID == statusEstimate.Status].Status_Name,previousStatusId.toString(),estimateId.toString(),"https://creator.zoho.com/appbuilder/2point0concepts/point0concepts/customFunction/Widget.createupdateestimate/edit");
+                }
+                isAccepted = false;
+                if(newLower.contains("accept") || newLower.contains("approv"))
+                {
+                    isAccepted = true;
+                }
+                if(booksError == "" && isAccepted)
+                {
+                    try 
+                    {
+                        thisapp.ZohoBooks.CreateUpdateSO(statusEstimate.ID);
+                    }                   catch (booksSoError)
+                    {
+                        booksError = "Books sales order: " + booksSoError.toString();
+                    }
+                    if(booksError == "")
+                    {
+                        soCheck = Estimate[ID == statusEstimate.ID];
+                        if(ifnull(soCheck.Books_SO_ID,"").trim() == "")
+                        {
+                            booksError = "Books sales order was not created";
+                        }
+                    }
+                }
+                if(booksError != "")
+                {
+                    statusEstimate.Status=previousStatusId;
+                    try 
+                    {
+                        thisapp.ZohoBooks.UpdateStsEstimate(statusEstimate.ID);
+                    }                   catch (booksRevertError)
+                    {
+                        booksError = booksError + " · Books status could not be restored: " + booksRevertError.toString();
+                    }
+                    result = {"status":"error","code":"BOOKS_FAILED","message":booksError};
+                }
+                else
+                {
+                    if(isAccepted && statusEstimate.Latest_version == false)
+                    {
+                        for each  latestRec in Estimate[Versions.contains(statusEstimate.ID) && Latest_version == true]
+                        {
+                            latestRec.Latest_version=false;
+                        }
+                        statusEstimate.Latest_version=true;
+                    }
+                    statusEntry = "[" + zoho.currenttime.toString("dd-MMM-yyyy HH:mm:ss") + "] " + ifnull(statusEstimate.Version,"") + " · Status Changed · " + statusUser + "\n• Quote status: " + previousStatus + " → " + statusName;
+                    statusEstimate.History_Notes=statusEntry + "\n\n" + ifnull(statusEstimate.History_Notes,"");
+                    result = {"status":"success","action":"status","estimate_id":estimateId,"quote_status":statusName,"version":ifnull(statusEstimate.Version,""),"books_so_id":ifnull(Estimate[ID == statusEstimate.ID].Books_SO_ID,"")};
+                    boqSync = thisapp.Widget.sync_boq(estimateId);
+                    result.put("boq",boqSync);
+                    if(isAccepted)
+                    {
+                        try 
+                        {
+                            thisapp.Estimate.Create_Project_From_Estimate(statusEstimate.ID);
+                        }
+                        catch (projectError)
+                        {
+                            result.put("project_error",projectError.toString());
+                        }
+                        acceptedProject = Project[Accepted_Estimate == statusEstimate.ID];
+                        if(acceptedProject.count() > 0)
+                        {
+                            result.put("project_id",acceptedProject.ID.toString());
+                        }
+                    }
+                }
+            }
+        }
+        else
+        {
+            currentEstimate = Estimate[ID == estimateId.toLong()];
+            currentStatusName = "";
+            if(currentEstimate.Status != null)
+            {
+                currentStatusRec = Status[ID == currentEstimate.Status];
+                if(currentStatusRec.count() > 0)
+                {
+                    currentStatusName = ifnull(currentStatusRec.Status_Name,"").toLowerCase();
+                }
+            }
+            lineList = List();
+            for each  lineData in ifnull(estimateData.get("Costing_Line"),List())
+            {
+                lineId = ifnull(lineData.get("id"),"").toString();
+                sourceLine = Costing_Lineitem[ID == 0];
+                if(lineId.isNumber())
+                {
+                    sourceLine = Costing_Lineitem[ID == lineId.toLong()];
+                }
+                lookupIds = Map();
+                for each  lookupName in {"Vendor","Category","Type_field","Brand","SKU","Unit_of_Measurement"}
+                {
+                    lookupValue = lineData.get(lookupName);
+                    lookupId = "";
+                    if(lookupValue != null)
+                    {
+                        lookupId = ifnull(lookupValue.get("ID"),"").toString();
+                    }
+                    lookupIds.put(lookupName,lookupId);
+                }
+                if(sourceLine.count() > 0)
+                {
+                    if(lookupIds.get("Vendor") == "")
+                    {
+                        lookupIds.put("Vendor",ifnull(sourceLine.Vendor,"").toString());
+                    }
+                    if(lookupIds.get("Category") == "")
+                    {
+                        lookupIds.put("Category",ifnull(sourceLine.Category,"").toString());
+                    }
+                    if(lookupIds.get("Type_field") == "")
+                    {
+                        lookupIds.put("Type_field",ifnull(sourceLine.Type_field,"").toString());
+                    }
+                    if(lookupIds.get("Brand") == "")
+                    {
+                        lookupIds.put("Brand",ifnull(sourceLine.Brand,"").toString());
+                    }
+                    if(lookupIds.get("SKU") == "")
+                    {
+                        lookupIds.put("SKU",ifnull(sourceLine.SKU,"").toString());
+                    }
+                    if(lookupIds.get("Unit_of_Measurement") == "")
+                    {
+                        lookupIds.put("Unit_of_Measurement",ifnull(sourceLine.Unit_of_Measurement,"").toString());
+                    }
+                }
+                lineMap = Map();
+                for each  lookupName in lookupIds.keys()
+                {
+                    if(lookupIds.get(lookupName).isNumber())
+                    {
+                        lineMap.put(lookupName,lookupIds.get(lookupName).toLong());
+                    }
+                }
+                for each  fieldName in {"Work_Package","Model","Item_Description","Quantity","Mark_Up","Unit_Cost_AED","Unit_Price","Unit_Profit","Total_Cost","Total_Price","Total_Profit","Margin","Extended_Warranty"}
+                {
+                    lineMap.put(fieldName,lineData.get(fieldName));
+                }
+                lineMap.put("lineId",lineId);
+                isEdited = false;
+                if(lineData.get("edited") == true)
+                {
+                    isEdited = true;
+                }
+                lineMap.put("isEdited",isEdited);
+                lineList.add(lineMap);
+            }
+            summaryList = List();
+            for each  summaryData in ifnull(estimateData.get("Price_Summary"),List())
+            {
+                categoryId = ifnull(summaryData.get("Description").get("ID"),"").toString();
+                if(categoryId == "")
+                {
+                    categoryRec = Category[Category_Name == ifnull(summaryData.get("Description").get("name"),"").toString()];
+                    if(categoryRec.count() > 0)
+                    {
+                        categoryId = categoryRec.ID.toString();
+                    }
+                }
+                summaryMap = Map();
+                summaryMap.put("Cost",summaryData.get("Cost"));
+                summaryMap.put("Total_Cost",summaryData.get("Total_Cost"));
+                summaryMap.put("Total_price",summaryData.get("Total_price"));
+                summaryMap.put("PROFIT",summaryData.get("PROFIT"));
+                summaryMap.put("MARGIN",summaryData.get("MARGIN"));
+                if(categoryId.isNumber())
+                {
+                    summaryMap.put("Description",categoryId.toLong());
+                }
+                summaryList.add(summaryMap);
+            }
+            scopeData = estimateData.get("scope");
+            if(scopeData == null)
+            {
+                scopeData = Map();
+                scopeData.put("Terms_and_Conditions",currentEstimate.Terms_and_Conditions);
+                scopeData.put("Digital_Signature_Scope",currentEstimate.Digital_Signature_Scope);
+                scopeData.put("Audio_Visual_Scope",currentEstimate.Audio_Visual_Scope);
+                scopeData.put("Maintainence_Contract_Scope",currentEstimate.Maintainence_Contract_Scope);
+                scopeData.put("Software_License_Scope",currentEstimate.Software_License_Scope);
+            }
+            milestoneList = ifnull(estimateData.get("Payment_Milestone"),List());
+            changedBy = zoho.loginuser;
+            changedByRec = Users[Email == zoho.loginuserid];
+            if(changedByRec.count() > 0)
+            {
+                changedBy = ifnull(changedByRec.Name,changedBy);
+            }
+            changedAt = zoho.currenttime.toString("dd-MMM-yyyy HH:mm:ss");
+            historyLines = "";
+            for each  historyItem in ifnull(estimateData.get("history"),List())
+            {
+                historyLines = historyLines + "\n• " + ifnull(historyItem.get("text"),"");
+            }
+            expiryText = ifnull(estimateData.get("Expiry_Date"),"").toString().trim();
+            expiryInPast = false;
+            if(expiryText != "")
+            {
+                if(expiryText.toDate() < zoho.currentdate)
+                {
+                    expiryInPast = true;
+                }
+            }
+            isLinesAction = false;
+            if(action == "update" || action == "create")
+            {
+                isLinesAction = true;
+            }
+            isDeclined = false;
+            if(currentStatusName.contains("declin") || currentStatusName.contains("reject"))
+            {
+                isDeclined = true;
+            }
+            isApproved = false;
+            if(currentStatusName.contains("approv") || currentStatusName.contains("accept"))
+            {
+                isApproved = true;
+            }
+            if(isLinesAction && isDeclined)
+            {
+                result = {"status":"error","code":"DECLINED","message":"This quotation version is declined and cannot be changed"};
+            }
+            else if(isLinesAction && isApproved)
+            {
+                result = {"status":"error","code":"APPROVED","message":"This quotation version is approved and is read-only"};
+            }
+            else if(action == "create" && expiryText == "")
+            {
+                result = {"status":"error","code":"EXPIRY_REQUIRED","message":"Enter the expiry date of the new version"};
+            }
+            else if(action == "create" && expiryInPast)
+            {
+                result = {"status":"error","code":"EXPIRY_PAST","message":"The expiry date of the new version cannot be in the past"};
+            }
+            else if(action == "update")
+            {
+                currentEstimate.Terms_and_Conditions=scopeData.get("Terms_and_Conditions");
+                currentEstimate.Digital_Signature_Scope=scopeData.get("Digital_Signature_Scope");
+                currentEstimate.Audio_Visual_Scope=scopeData.get("Audio_Visual_Scope");
+                currentEstimate.Maintainence_Contract_Scope=scopeData.get("Maintainence_Contract_Scope");
+                currentEstimate.Software_License_Scope=scopeData.get("Software_License_Scope");
+                currentEstimate.Total_Cost=estimateData.get("Total_Cost");
+                currentEstimate.Sub_Total=estimateData.get("Sub_Total");
+                currentEstimate.Total=estimateData.get("Total");
+                currentEstimate.Tax_Amount=ifnull(estimateData.get("Tax_Amount"),0.0).toDecimal();
+                currentEstimate.Gross_Margin=estimateData.get("Gross_Margin");
+                if(estimateData.get("Payment_Milestone") != null)
+                {
+                    keptMilestoneIds = List();
+                    for each  milestoneData in milestoneList
+                    {
+                        milestoneId = ifnull(milestoneData.get("id"),"").toString();
+                        if(milestoneId.isNumber())
+                        {
+                            keptMilestoneIds.add(milestoneId.toLong());
+                        }
+                    }
+                    for each  oldMilestone in Payment_Milestone[Estimate == currentEstimate.ID]
+                    {
+                        if(!keptMilestoneIds.contains(oldMilestone.ID))
+                        {
+                            delete from Payment_Milestone[ID == oldMilestone.ID];
+                        }
+                    }
+                }
+                for each  milestoneData in milestoneList
+                {
+                    milestoneId = ifnull(milestoneData.get("id"),"").toString();
+                    if(milestoneId.isNumber())
+                    {
+                        milestoneRec = Payment_Milestone[ID == milestoneId.toLong() && Estimate == currentEstimate.ID];
+                        if(milestoneRec.count() > 0)
+                        {
+                            milestoneRec.MILESTONES=milestoneData.get("MILESTONES");
+                            milestoneRec.AMOUNT=milestoneData.get("AMOUNT");
+                            milestoneRec.Percentage=milestoneData.get("Percentage");
+                            milestoneRec.Terms=milestoneData.get("Terms");
+                        }
+                    }
+                    else
+                    {
+                        insert into Payment_Milestone
+                        [
+                            Added_User=zoho.loginuser
+                            Estimate=currentEstimate.ID
+                            MILESTONES=milestoneData.get("MILESTONES")
+                            AMOUNT=milestoneData.get("AMOUNT")
+                            Percentage=milestoneData.get("Percentage")
+                            Terms=milestoneData.get("Terms")
+                        ]
+                    }
+                }
+                delete from Estimate_Summary[Estimate == currentEstimate.ID];
+                for each  summaryMap in summaryList
+                {
+                    insert into Estimate_Summary
+                    [
+                        Added_User=zoho.loginuser
+                        Estimate=currentEstimate.ID
+                        Description=summaryMap.get("Description")
+                        Cost=summaryMap.get("Cost")
+                        Total_Cost=summaryMap.get("Total_Cost")
+                        Total_price=summaryMap.get("Total_price")
+                        PROFIT=summaryMap.get("PROFIT")
+                        MARGIN=summaryMap.get("MARGIN")
+                    ]
+                }
+                for each  lineMap in lineList
+                {
+                    if(lineMap.get("lineId").isNumber())
+                    {
+                        if(lineMap.get("isEdited") == true)
+                        {
+                            lineRec = Costing_Lineitem[ID == lineMap.get("lineId").toLong()];
+                            lineRec.Work_Package=lineMap.get("Work_Package");
+                            lineRec.Vendor=lineMap.get("Vendor");
+                            lineRec.Category=lineMap.get("Category");
+                            lineRec.Type_field=lineMap.get("Type_field");
+                            lineRec.Brand=lineMap.get("Brand");
+                            lineRec.SKU=lineMap.get("SKU");
+                            lineRec.Unit_of_Measurement=lineMap.get("Unit_of_Measurement");
+                            lineRec.Model=lineMap.get("Model");
+                            lineRec.Item_Description=lineMap.get("Item_Description");
+                            lineRec.Quantity=lineMap.get("Quantity");
+                            lineRec.Mark_Up=lineMap.get("Mark_Up");
+                            lineRec.Unit_Cost_AED=lineMap.get("Unit_Cost_AED");
+                            lineRec.Unit_Price=lineMap.get("Unit_Price");
+                            lineRec.Unit_Profit=lineMap.get("Unit_Profit");
+                            lineRec.Total_Cost=lineMap.get("Total_Cost");
+                            lineRec.Total_Price=lineMap.get("Total_Price");
+                            lineRec.Total_Profit=lineMap.get("Total_Profit");
+                            lineRec.Margin=lineMap.get("Margin");
+                            lineRec.Extended_Warranty=lineMap.get("Extended_Warranty");
+                        }
+                    }
+                    else
+                    {
+                        insert into Costing_Lineitem
+                        [
+                            Added_User=zoho.loginuser
+                            Cost_Analysis=currentEstimate.ID
+                            Work_Package=lineMap.get("Work_Package")
+                            Vendor=lineMap.get("Vendor")
+                            Category=lineMap.get("Category")
+                            Type_field=lineMap.get("Type_field")
+                            Brand=lineMap.get("Brand")
+                            SKU=lineMap.get("SKU")
+                            Unit_of_Measurement=lineMap.get("Unit_of_Measurement")
+                            Currency=currentEstimate.Currency
+                            Model=lineMap.get("Model")
+                            Item_Description=lineMap.get("Item_Description")
+                            Quantity=lineMap.get("Quantity")
+                            Mark_Up=lineMap.get("Mark_Up")
+                            Unit_Cost_AED=lineMap.get("Unit_Cost_AED")
+                            Unit_Price=lineMap.get("Unit_Price")
+                            Unit_Profit=lineMap.get("Unit_Profit")
+                            Total_Cost=lineMap.get("Total_Cost")
+                            Total_Price=lineMap.get("Total_Price")
+                            Total_Profit=lineMap.get("Total_Profit")
+                            Margin=lineMap.get("Margin")
+                            Extended_Warranty=lineMap.get("Extended_Warranty")
+                        ]
+                    }
+                }
+                for each  removedId in ifnull(estimateData.get("removed_ids"),List())
+                {
+                    if(removedId.toString().isNumber())
+                    {
+                        delete from Costing_Lineitem[ID == removedId.toString().toLong() && Cost_Analysis == currentEstimate.ID];
+                    }
+                }
+                historyEntry = "[" + changedAt + "] " + ifnull(currentEstimate.Version,"") + " · Updated · " + changedBy + historyLines;
+                currentEstimate.History_Notes=historyEntry + "\n\n" + ifnull(currentEstimate.History_Notes,"");
+                boqSync = thisapp.Widget.sync_boq(estimateId);
+                thisapp.Estimate.UpdateVersionItems(estimateId.toLong());
+                thisapp.Estimate.UpdateEstData(estimateId.tolong());
+                result = {"status":"success","action":"update","estimate_id":estimateId,"version":ifnull(currentEstimate.Version,""),"boq":boqSync};
+            }
+            else
+            {
+                dealId = currentEstimate.Deals;
+                accountId = currentEstimate.Accounts;
+                contactId = currentEstimate.Contacts;
+                dealOwner = currentEstimate.Deal_Owner;
+                dealStage = currentEstimate.Deal_Stage;
+                projectReference = currentEstimate.Project_Reference;
+                quoteDate = currentEstimate.Date_field;
+                quoteNo = currentEstimate.Quote_No;
+                if(action == "duplicate")
+                {
+                    duplicateData = estimateData.get("duplicate");
+                    dealId = duplicateData.get("deal_id").toString();
+                    crmDeal = zoho.crm.getRecordById("Deals",dealId.toLong(),Map(),"crm");
+                    accountId = null;
+                    contactId = null;
+                    dealStage = ifnull(crmDeal.get("Stage"),"");
+                    projectReference = duplicateData.get("project_reference");
+                    quoteDate = duplicateData.get("date").toDate();
+                    quoteNo = thisapp.Creator.AutoGenerateNo("Estimate");
+                    if(crmDeal.get("Owner") != null)
+                    {
+                        dealOwner = crmDeal.get("Owner").get("name");
+                    }
+                    if(crmDeal.get("Account_Name") != null)
+                    {
+                        accountId = crmDeal.get("Account_Name").get("id");
+                    }
+                    if(crmDeal.get("Contact_Name") != null)
+                    {
+                        contactId = crmDeal.get("Contact_Name").get("id");
+                    }
+                }
+                newEstimateId = insert into Estimate
+                [
+                    Added_User=zoho.loginuser
+                    Deals=dealId
+                    Accounts=accountId
+                    Contacts=contactId
+                    Deal_Owner=dealOwner
+                    Deal_Stage=dealStage
+                    Project_Reference=projectReference
+                    Date_field=quoteDate
+                    Quote_No=quoteNo
+                    Country=currentEstimate.Country
+                    Currency=currentEstimate.Currency
+                    Status=Status[Index_field == 1].ID
+                    Terms_and_Conditions=scopeData.get("Terms_and_Conditions")
+                    Digital_Signature_Scope=scopeData.get("Digital_Signature_Scope")
+                    Audio_Visual_Scope=scopeData.get("Audio_Visual_Scope")
+                    Maintainence_Contract_Scope=scopeData.get("Maintainence_Contract_Scope")
+                    Software_License_Scope=scopeData.get("Software_License_Scope")
+                    Total_Cost=estimateData.get("Total_Cost")
+                    Sub_Total=estimateData.get("Sub_Total")
+                    Total=estimateData.get("Total")
+                    Tax_Amount=ifnull(estimateData.get("Tax_Amount"),0.0).toDecimal()
+                    Gross_Margin=estimateData.get("Gross_Margin")
+                ];
+                if(expiryText != "")
+                {
+                    newEstimateRec = Estimate[ID == newEstimateId];
+                    newEstimateRec.Expiry_Date=expiryText.toDate();
+                }
+                if(milestoneList.size() == 0)
+                {
+                    milestoneNo = 0;
+                    for each  milestonePercentage in {40,20,20,20}
+                    {
+                        milestoneNo = milestoneNo + 1;
+                        milestoneList.add({"MILESTONES":"Milestone " + milestoneNo,"Percentage":milestonePercentage,"AMOUNT":0,"Terms":""});
+                    }
+                }
+                for each  milestoneData in milestoneList
+                {
+                    insert into Payment_Milestone
+                    [
+                        Added_User=zoho.loginuser
+                        Estimate=newEstimateId
+                        MILESTONES=milestoneData.get("MILESTONES")
+                        AMOUNT=milestoneData.get("AMOUNT")
+                        Percentage=milestoneData.get("Percentage")
+                        Terms=milestoneData.get("Terms")
+                    ]
+                }
+                for each  summaryMap in summaryList
+                {
+                    insert into Estimate_Summary
+                    [
+                        Added_User=zoho.loginuser
+                        Estimate=newEstimateId
+                        Description=summaryMap.get("Description")
+                        Cost=summaryMap.get("Cost")
+                        Total_Cost=summaryMap.get("Total_Cost")
+                        Total_price=summaryMap.get("Total_price")
+                        PROFIT=summaryMap.get("PROFIT")
+                        MARGIN=summaryMap.get("MARGIN")
+                    ]
+                }
+                for each  lineMap in lineList
+                {
+                    insert into Costing_Lineitem
+                    [
+                        Added_User=zoho.loginuser
+                        Cost_Analysis=newEstimateId
+                        Work_Package=lineMap.get("Work_Package")
+                        Vendor=lineMap.get("Vendor")
+                        Category=lineMap.get("Category")
+                        Type_field=lineMap.get("Type_field")
+                        Brand=lineMap.get("Brand")
+                        SKU=lineMap.get("SKU")
+                        Unit_of_Measurement=lineMap.get("Unit_of_Measurement")
+                        Currency=currentEstimate.Currency
+                        Model=lineMap.get("Model")
+                        Item_Description=lineMap.get("Item_Description")
+                        Quantity=lineMap.get("Quantity")
+                        Mark_Up=lineMap.get("Mark_Up")
+                        Unit_Cost_AED=lineMap.get("Unit_Cost_AED")
+                        Unit_Price=lineMap.get("Unit_Price")
+                        Unit_Profit=lineMap.get("Unit_Profit")
+                        Total_Cost=lineMap.get("Total_Cost")
+                        Total_Price=lineMap.get("Total_Price")
+                        Total_Profit=lineMap.get("Total_Profit")
+                        Margin=lineMap.get("Margin")
+                        Extended_Warranty=lineMap.get("Extended_Warranty")
+                    ]
+                }
+                newEstimate = Estimate[ID == newEstimateId];
+                dealVersions = Estimate[Deals == newEstimate.Deals] sort by Added_Time asc;
+                versionNo = 0;
+                for each  versionRec in dealVersions
+                {
+                    versionNo = versionNo + 1;
+                    versionRec.Version_No=versionNo;
+                    versionRec.Version="V." + versionNo;
+                    versionRec.Versions=Estimate[Deals == newEstimate.Deals && ID != versionRec.ID].ID.getAll().toList();
+                    versionRec.Latest_version=false;
+                }
+                newEstimate = Estimate[ID == newEstimateId];
+                newEstimate.Latest_version=true;
+                historyAction = "New Version (from " + ifnull(currentEstimate.Version,"") + ")";
+                if(action == "duplicate")
+                {
+                    historyAction = "Created (duplicate of " + ifnull(currentEstimate.Quote_No,"") + " " + ifnull(currentEstimate.Version,"") + ")";
+                }
+                newEstimate.History_Notes="[" + changedAt + "] " + ifnull(newEstimate.Version,"") + " · " + historyAction + " · " + changedBy + historyLines;
+                boqSync = thisapp.Widget.sync_boq(newEstimateId.toString());
+                thisapp.Estimate.UpdateVersionItems(newEstimateId);
+                thisapp.Estimate.UpdateEstData(newEstimateId);
+                result = {"status":"success","action":action,"estimate_id":newEstimateId.toString(),"version":ifnull(newEstimate.Version,""),"quote_no":ifnull(newEstimate.Quote_No,""),"boq":boqSync};
+            }
+        }
+    }   catch (error)
+    {
+        result = {"status":"error","code":"EXCEPTION","message":error.toString()};
+    }
+    return result;
+}

@@ -1,0 +1,100 @@
+void Estimate.UpdateEstData(int est_id)
+{
+	est_Rec = Estimate[ID == est_id];
+	//Update customer
+	if(est_Rec.Customer_Name == null)
+	{
+		est_Rec.Customer_Name=ifnull(thisapp.Estimate.checkcustomers(est_Rec.Accounts,est_Rec.Country),null);
+	}
+	//Update combined notes
+	orignalcont = "";
+	if(est_Rec.Digital_Signature_Scope.isEmpty() == false)
+	{
+		orignalcont = orignalcont + "<b>Digital Signature Scope:</b><br>" + est_Rec.Digital_Signature_Scope + "<br>";
+	}
+	if(est_Rec.Audio_Visual_Scope.isEmpty() == false)
+	{
+		orignalcont = orignalcont + "<b>Audio Visual Scope:</b><br>" + est_Rec.Audio_Visual_Scope + "<br>";
+	}
+	if(est_Rec.Maintainence_Contract_Scope.isEmpty() == false)
+	{
+		orignalcont = orignalcont + "<b>Maintainence Contract Scope:</b><br>" + est_Rec.Maintainence_Contract_Scope + "<br>";
+	}
+	if(est_Rec.Software_License_Scope.isEmpty() == false)
+	{
+		orignalcont = orignalcont + "<b>Software License Scope:</b><br>" + est_Rec.Software_License_Scope + "<br>";
+	}
+	est_Rec.Combined_Notes=orignalcont;
+	if(est_Rec.Versions != null)
+	{
+		//Updation of Quote Books no and Quote books ID
+		booksVersions = Estimate[ID in est_Rec.Versions && !Books_Quote_ID.isEmpty()] sort by Added_Time desc;
+		sourceVersionId = 0;
+		for each  booksVersion in booksVersions
+		{
+			if(sourceVersionId == 0)
+			{
+				sourceVersionId = booksVersion.ID;
+				est_Rec.Quote_No_Books=ifnull(booksVersion.Quote_No_Books,"");
+				est_Rec.Books_Quote_ID=ifnull(booksVersion.Books_Quote_ID,"");
+			}
+		}
+		if(sourceVersionId != 0)
+		{
+			usedLineIds = List();
+			for each  itemIndex in est_Rec.Costing_Line
+			{
+				if(!itemIndex.Estimate_Line_ID.isEmpty())
+				{
+					usedLineIds.add(itemIndex.Estimate_Line_ID);
+				}
+			}
+			for each  itemIndex in est_Rec.Costing_Line
+			{
+				if(itemIndex.Estimate_Line_ID.isEmpty())
+				{
+					matchedLineId = "";
+					for each  sourceLine in Costing_Lineitem[Cost_Analysis == sourceVersionId && !Estimate_Line_ID.isEmpty()] sort by ID
+					{
+						if(matchedLineId == "" && !usedLineIds.contains(sourceLine.Estimate_Line_ID))
+						{
+							if(sourceLine.SKU == itemIndex.SKU && ifnull(sourceLine.Work_Package,"").trim() == ifnull(itemIndex.Work_Package,"").trim())
+							{
+								if(itemIndex.SKU != null)
+								{
+									matchedLineId = sourceLine.Estimate_Line_ID;
+								}
+								else if(ifnull(sourceLine.Item_Description,"").trim() == ifnull(itemIndex.Item_Description,"").trim())
+								{
+									matchedLineId = sourceLine.Estimate_Line_ID;
+								}
+							}
+						}
+					}
+					if(matchedLineId != "")
+					{
+						usedLineIds.add(matchedLineId);
+						itemIndex.Estimate_Line_ID=matchedLineId;
+					}
+				}
+			}
+		}
+	}
+	//Books Integration Sync for Estimation
+	thisapp.ZohoBooks.CreateUpdateQuoteBooks(est_Rec.ID);
+	//Calling the So function only if the quote is accpeted
+	if(est_Rec.Status.Index_field == 3)
+	{
+		//thisapp.ZohoBooks.CreateUpdateSO(est_Rec.ID);
+		//If the current is not marked as latest make th current one as latest and update the existing latest as false
+		if(est_Rec.Latest_version == false)
+		{
+			est_data = Estimate[Versions.contains(est_Rec.ID) && Latest_version == true];
+			if(est_data.count() > 0)
+			{
+				est_data.Latest_version=false;
+			}
+			est_Rec.Latest_version=true;
+		}
+	}
+}

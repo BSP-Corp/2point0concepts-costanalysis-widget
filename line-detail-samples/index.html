@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cost Line Detail Samples</title>
+<style>
+/* Demo only: 5 ways to show a Cost Line Item's Vendor / Category / Type / Brand / SKU / Model / Description in the list row. */
+:root{--ink:#0f172a;--ink-2:#334155;--muted:#64748b;--soft:#94a3b8;--line:#e2e8f0;--line-2:#f1f5f9;--bg:#f6f7fb;--surface:#fff;--blue:#2563eb;--indigo:#4338ca;--tint:#eef2ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 16px 60px;display:grid;gap:18px}
+h1{margin:0;font-size:20px}
+.lead{margin:2px 0 0;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.card-head{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 16px;background:#fbfcfe;border-bottom:1px solid var(--line-2);flex-wrap:wrap}
+.card-head b{font-size:14px}.card-head span{color:var(--muted);font-size:12px}
+.tag{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--blue);margin-right:8px}
+.pkg{display:flex;align-items:center;gap:8px;padding:9px 16px;background:linear-gradient(90deg,#eef2ff,#f5f3ff);border-bottom:1px solid var(--line)}
+.pkg .code{background:var(--blue);color:#fff;font-weight:700;font-size:11px;padding:2px 7px;border-radius:5px}
+.pkg b{font-size:14px}
+.scroll{overflow-x:auto}
+.grid{min-width:760px}
+.row{display:grid;grid-template-columns:minmax(260px,1fr) 70px 90px 100px 70px 64px;gap:10px;align-items:center;padding:9px 16px;border-bottom:1px solid var(--line-2)}
+.row.th{font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-block:7px;background:#fafbfd}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.strong{font-weight:700}
+.item{display:flex;gap:10px;align-items:flex-start;min-width:0}
+.av{flex:none;width:28px;height:28px;border-radius:7px;display:grid;place-items:center;font-size:10.5px;font-weight:800;background:var(--c-soft);color:var(--c)}
+.txt{min-width:0}
+.title{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--soft)}
+.margin{display:inline-block;padding:1px 7px;border-radius:999px;background:#fee2e2;color:#b91c1c;font-weight:700;font-size:11.5px}
+.qty small{color:var(--muted);margin-left:3px}
+.acts{display:flex;justify-content:flex-end;gap:4px}
+.ibtn{width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--muted);cursor:pointer;display:grid;place-items:center;font-size:12px;padding:0}
+.ibtn:hover{border-color:#a5b4fc;color:var(--indigo)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+/* 1 · labelled line */
+.s1 .sub .k{margin-right:3px}
+/* 2 · chips */
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.chip{display:inline-flex;gap:4px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:0 7px;font-size:11px;color:var(--ink-2);background:#fff;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.chip .k{font-size:9.5px}
+/* 3 · field columns */
+.s3 .row{grid-template-columns:minmax(150px,1.2fr) minmax(90px,.8fr) minmax(90px,.8fr) minmax(90px,.8fr) 60px 80px 90px 64px 56px}
+.s3 .grid{min-width:980px}
+.cell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
+/* 4 · expandable detail strip */
+.detail{display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 18px;padding:10px 16px 12px 54px;background:#fafbff;border-bottom:1px solid var(--line-2)}
+.detail.on{display:grid}
+.detail div{min-width:0}
+.detail b{display:block;font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.detail .wide{grid-column:span 2}
+.chev{transition:transform .2s}
+.open .chev{transform:rotate(90deg)}
+/* 5 · info popover */
+.info{position:relative}
+.pop{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:320px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px -12px rgba(15,23,42,.35);padding:10px 12px}
+.info:hover .pop,.info:focus-within .pop{display:block}
+.pop dl{margin:0;display:grid;grid-template-columns:90px 1fr;gap:5px 10px}
+.pop dt{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--soft)}
+.pop dd{margin:0;font-size:12.5px;color:var(--ink)}
+.dot{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--tint);color:var(--indigo);font-size:10px;font-weight:800;margin-left:6px;vertical-align:1px;cursor:help;border:0;padding:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Cost Line Detail Samples</h1>
+    <p class="lead">Five ways to show Vendor, Category, Type, Brand, SKU, Model and Description in the Work Packages list. Same rows as your EST-26-00019 V.2. Pick one by number.</p>
+  </header>
+  <section class="card s1"><div class="card-head"><div><span class="tag">SAMPLE 1</span><b>Labelled line</b></div><span>Name, then one labelled line. Cleanest; fits the current layout.</span></div><div class="pkg"><span class="code">WP01</span><b>Av-001</b></div><div class="scroll"><div class="grid" id="s1"></div></div></section>
+  <section class="card s2"><div class="card-head"><div><span class="tag">SAMPLE 2</span><b>Field chips</b></div><span>Small labelled chips under the name. Every field visible at a glance.</span></div><div class="pkg"><span class="code">WP01</span><b>Av-001</b></div><div class="scroll"><div class="grid" id="s2"></div></div></section>
+  <section class="card s3"><div class="card-head"><div><span class="tag">SAMPLE 3</span><b>Field columns</b></div><span>Vendor, Brand and Type as their own columns, like the Creator subform. Scrolls sideways when narrow.</span></div><div class="pkg"><span class="code">WP01</span><b>Av-001</b></div><div class="scroll"><div class="grid" id="s3"></div></div></section>
+  <section class="card s4"><div class="card-head"><div><span class="tag">SAMPLE 4</span><b>Expand for details</b></div><span>Rows stay one line; the arrow opens a labelled detail strip. Click ›.</span></div><div class="pkg"><span class="code">WP01</span><b>Av-001</b></div><div class="scroll"><div class="grid" id="s4"></div></div></section>
+  <section class="card s5"><div class="card-head"><div><span class="tag">SAMPLE 5</span><b>Info card on hover</b></div><span>Row shows name + brand; hover or focus the ⓘ for a labelled card.</span></div><div class="pkg"><span class="code">WP01</span><b>Av-001</b></div><div class="scroll"><div class="grid" id="s5"></div></div></section>
+</div>
+<script>
+const LINES = [
+  { vendor: 'A B Print House', category: '2point0 Services', type: '3D Design Software', brand: '2point0', sku: '123ww', model: 'Sample Model', desc: 'Sample Description v2', qty: 1, uom: 'Box', price: 9.60, amount: 9.60, margin: 16.67, c: '#7c3aed', cs: '#f3e8ff' },
+  { vendor: 'Assured Solutions', category: 'Hardware', type: 'Outsourced', brand: 'MediaVue', sku: '', name: 'SHP Display Mount', model: 'SHP', desc: '', qty: 1, uom: 'Lot', price: 216.00, amount: 216.00, margin: 16.67, c: '#0284c7', cs: '#e0f2fe' },
+  { vendor: 'Digital Communications', category: 'Hardware', type: 'Media Player', brand: 'BrightSign', sku: '', name: 'BrightSign XT1145 Player', model: 'XT1145.', desc: '', qty: 1, uom: 'Each', price: 2.48, amount: 2.48, margin: 19.35, c: '#0284c7', cs: '#e0f2fe' }
+];
+const fmt = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nameOf = (l) => l.sku || l.name || l.model;
+const ini = (l) => (l.brand || l.vendor).replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase();
+const av = (l) => `<span class="av" style="--c:${l.c};--c-soft:${l.cs}">${ini(l)}</span>`;
+const tail = (l) => `<span class="n qty">${l.qty}<small>${l.uom}</small></span><span class="n">${fmt(l.price)}</span><span class="n strong">${fmt(l.amount)}</span><span class="n"><span class="margin">${l.margin}%</span></span><span class="acts"><button class="ibtn" type="button" aria-label="Edit">✎</button></span>`;
+const TH = `<div class="row th"><span>Item · SKU / Description</span><span class="n">Qty</span><span class="n">Unit price</span><span class="n">Amount</span><span class="n">Margin</span><span></span></div>`;
+const fields = (l) => [['Vendor', l.vendor], ['Category', l.category], ['Type', l.type], ['Brand', l.brand], ['SKU', l.sku || '—'], ['Model', l.model], ['Description', l.desc || '—']];
+
+document.getElementById('s1').innerHTML = TH + LINES.map((l) => `<div class="row"><div class="item">${av(l)}<div class="txt"><div class="title">${nameOf(l)}</div><div class="sub">${l.desc || [['Brand', l.brand], ['Type', l.type], ['Vendor', l.vendor]].map(([k, v]) => `<span class="k">${k}</span> ${v}`).join(' · ')}</div></div></div>${tail(l)}</div>`).join('');
+
+document.getElementById('s2').innerHTML = TH + LINES.map((l) => `<div class="row"><div class="item">${av(l)}<div class="txt"><div class="title">${nameOf(l)}${l.desc ? ` <span class="sub" style="font-weight:400">— ${l.desc}</span>` : ''}</div><div class="chips">${[['Brand', l.brand], ['Type', l.type], ['Vendor', l.vendor], ['Model', l.model]].map(([k, v]) => `<span class="chip" title="${k}: ${v}"><span class="k">${k}</span>${v}</span>`).join('')}</div></div></div>${tail(l)}</div>`).join('');
+
+document.getElementById('s3').innerHTML = `<div class="row th"><span>Item · SKU / Description</span><span>Vendor</span><span>Brand</span><span>Type</span><span class="n">Qty</span><span class="n">Unit price</span><span class="n">Amount</span><span class="n">Margin</span><span></span></div>` + LINES.map((l) => `<div class="row"><div class="item">${av(l)}<div class="txt"><div class="title">${nameOf(l)}</div><div class="sub">${l.desc || l.model}</div></div></div><span class="cell" title="${l.vendor}">${l.vendor}</span><span class="cell">${l.brand}</span><span class="cell" title="${l.type}">${l.type}</span>${tail(l)}</div>`).join('');
+
+document.getElementById('s4').innerHTML = TH + LINES.map((l, i) => `<div class="row" data-row="${i}"><div class="item"><button class="ibtn" type="button" data-open="${i}" aria-expanded="false" aria-label="Show details"><span class="chev">›</span></button>${av(l)}<div class="txt"><div class="title">${nameOf(l)}</div><div class="sub">${l.desc || l.brand}</div></div></div>${tail(l)}</div><div class="detail" id="d${i}">${fields(l).map(([k, v]) => `<div class="${k === 'Description' ? 'wide' : ''}"><span class="k">${k}</span><b title="${v}">${v}</b></div>`).join('')}</div>`).join('');
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (!b) return; const d = document.getElementById('d' + b.dataset.open); const on = d.classList.toggle('on'); b.setAttribute('aria-expanded', on); b.closest('.row').classList.toggle('open', on); });
+
+document.getElementById('s5').innerHTML = TH + LINES.map((l) => `<div class="row"><div class="item">${av(l)}<div class="txt info"><div class="title">${nameOf(l)}<button class="dot" type="button" aria-label="Show line details">i</button></div><div class="sub">${l.desc || l.brand + ' · ' + l.type}</div><div class="pop" role="tooltip"><dl>${fields(l).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div></div></div>${tail(l)}</div>`).join('');
+</script>
+</body>
+</html>

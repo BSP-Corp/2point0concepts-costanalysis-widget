@@ -1,0 +1,263 @@
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import Icon from '../common/Icon.jsx';
+import { lineMath, workPackageTotals, marginBand } from '../../lib/calc.js';
+import { pct, avCode, yearsText } from '../../lib/format.js';
+import { useMoney } from '../../lib/money.js';
+import { useLineFields, isIncomplete } from './lineFields.jsx';
+import { DeleteButton } from './WpCard.jsx';
+import { createPortal } from 'react-dom';
+import ScopeDev from './ScopeDev.jsx';
+
+/* Work Packages as one editable sheet: every Cost Line Item shows all its details in the main view and is edited in place
+   (no popup). A row shows its values; clicking a cell turns that row into the same controls the line editor used
+   (Vendor, Category → Type → Brand → SKU cascade, UoM, numbers) and focuses the clicked one. Only one row is live at a time,
+   so the sheet loads the product lists for that row only. Edits go straight to the version's unsaved changes. */
+const txt = (v) => String(v == null ? '' : v).trim();
+const COLS = [
+  { key: 'vendor', label: 'Vendor', w: 140, pick: true, show: (l) => l.vendor },
+  { key: 'category', label: 'Category', w: 150, pick: true, show: (l) => l.category },
+  { key: 'type', label: 'Type', w: 140, pick: true, show: (l) => l.type },
+  { key: 'brand', label: 'Brand', w: 120, pick: true, show: (l) => l.brand },
+  { key: 'model', label: 'Model #', w: 170, show: (l) => l.model },
+  { key: 'sku', label: 'SKU #', w: 130, pick: true, show: (l) => l.sku || l.skuName },
+  { key: 'description', label: 'Item Description', w: 300, show: (l) => l.description },
+  { key: 'qty', label: 'Qty', w: 120, n: true, edit: true },
+  { key: 'markup', label: 'Mark Up', w: 76, n: true, edit: true, show: (l) => pct(l.markup) },
+  { key: 'unitCost', label: 'Unit Cost', w: 104, n: true, money: (l) => l.unitCost },
+  { key: 'unitPrice', label: 'Unit Price', w: 104, n: true, money: (l) => l.unitPrice },
+  { key: 'unitProfit', label: 'Unit Profit', w: 96, n: true, ro: true, money: (l, m) => m.unitProfit },
+  { key: 'totalCost', label: 'Total Cost', w: 104, n: true, ro: true, money: (l, m) => m.totalCost, sum: 'cost' },
+  { key: 'total', label: 'Total Price', w: 110, n: true, strong: true, money: (l, m) => m.totalPrice, sum: 'price' },
+  { key: 'totalProfit', label: 'Total Profit', w: 104, n: true, ro: true, money: (l, m) => m.totalProfit, sum: 'profit' },
+  { key: 'margin', label: '% Margin', w: 84, n: true, ro: true, sum: 'margin' },
+  { key: 'ext', label: 'Ext. Warranty', w: 104, n: true, show: (l) => yearsText(Math.max(0, Math.round(Number(l.extendedWarranty) || 0)), '0 Years') }
+];
+const DEFAULT_HIDDEN = ['ext'];
+const TOTAL_COLS = COLS.length;   // toggleable columns (WP and Edit always show)
+const HIDE_KEY = 'ca.lineGrid.hidden';
+const readHidden = () => { try { const v = localStorage.getItem(HIDE_KEY); return v ? JSON.parse(v) : DEFAULT_HIDDEN; } catch (e) { return DEFAULT_HIDDEN; } };
+
+// One cell as shown when the row is not being edited.
+function ShowCell({ c, l, m, money }) {
+  if (c.key === 'margin') { const b = marginBand(m.margin); return <span className={'lg-mg tone-' + (b ? b.key : 'none')}>{pct(m.margin)}</span>; }
+  if (c.money) return money.fmt(c.money(l, m));
+  if (c.key === 'qty') return <>{l.quantity}{l.uom ? <small className="lg-unit"> {l.uom}</small> : null}</>;
+  const v = c.show ? c.show(l) : '';
+  return txt(v) ? <span className="lg-txt" title={String(v)}>{v}</span> : null;
+}
+
+// The live row: the line editor's controls, each in its column.
+function LiveCells({ l, cols, onEdit, onPatch, money, focusCol }) {
+  // Opening a row only reads the lists: an ID-only sync on an untouched saved line is not an edit.
+  const patch = (id, p) => { const k = Object.keys(p); if (!l.isNew && !l.isEditing && k.length === 1 && k[0] === 'ids') return; onPatch(id, p); };
+  const { C, m, skuHint, listError } = useLineFields(l, onEdit, patch, false);
+  const box = useRef(null);
+  useEffect(() => {
+    if (!focusCol) return undefined;
+    const t = requestAnimationFrame(() => {
+      const cell = box.current && box.current.parentElement && box.current.parentElement.querySelector('[data-col="' + focusCol + '"]');
+      const el = cell && cell.querySelector('input:not([disabled]),textarea,button:not([disabled])');
+      if (!el) return;
+      el.focus();
+      if (el.tagName === 'BUTTON' || COLS.find((c) => c.key === focusCol && c.pick)) el.click();
+    });
+    return () => cancelAnimationFrame(t);
+  }, [focusCol]);
+  return <>
+    <span ref={box} hidden />
+    {cols.map((c) => (
+      <td key={c.key} data-col={c.key} className={'lg-c is-live' + (c.n ? ' n' : '') + (c.ro ? ' ro' : '')}>
+        {c.ro ? <ShowCell c={c} l={l} m={m} money={money} /> : c.key === 'qty' ? <span className="lg-qty">{C.qty}{C.uom}</span> : C[c.key]}
+        {c.key === 'category' && listError}
+        {c.key === 'sku' && skuHint}
+      </td>
+    ))}
+  </>;
+}
+
+function Row({ l, no, cols, live, focusCol, money, flash, readOnly, onOpen, onEdit, onPatch, onRemove, onRevert }) {
+  const m = lineMath(l);
+  const ref = useRef(null);
+  useEffect(() => { if (flash === l.id && ref.current) ref.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [flash, l.id]);
+  const label = 'line item ' + (l.sku || l.skuName || l.description || no);
+  const open = (ev) => { if (readOnly || live || ev.target.closest('button,a')) return; const td = ev.target.closest('[data-col]'); onOpen(l.id, td ? td.getAttribute('data-col') : ''); };
+  const bad = (l.isNew || l.isEditing) && isIncomplete(l);
+  return (
+    <tr ref={ref} onClick={open} className={'lg-row' + (live ? ' is-live' : '') + (l.isNew ? ' is-new' : l.isEditing ? ' is-edited' : '') + (flash === l.id ? ' is-flash' : '') + (bad ? ' is-bad' : '')}>
+      <td className="lg-wp" title={bad ? 'Add a SKU or an item description, and a quantity above 0.' : undefined}>
+        <span>{no}</span>
+        {l.isNew ? <i className="lg-flag new" title="New, not saved yet" /> : l.isEditing ? <i className="lg-flag edit" title="Edited, not saved yet" /> : null}
+      </td>
+      {live ? <LiveCells l={l} cols={cols} onEdit={onEdit} onPatch={onPatch} money={money} focusCol={focusCol} />
+        : cols.map((c) => (
+          <td key={c.key} data-col={c.key} className={'lg-c' + (c.n ? ' n' : '') + (c.ro ? ' ro' : '') + (c.pick && !readOnly ? ' pick' : '')}>
+            <ShowCell c={c} l={l} m={m} money={money} />{c.pick && !readOnly && <Icon name="chevron" size={13} />}
+          </td>
+        ))}
+      <td className="lg-acts">
+        {!readOnly && <>
+          {!l.isNew && l.isEditing && <button type="button" className="row-tool" onClick={() => onRevert(l.id)} aria-label={'Revert ' + label} title="Revert to the saved values"><Icon name="undo" size={13} /></button>}
+          <DeleteButton label={label} onDelete={() => onRemove(l.id)} />
+        </>}
+      </td>
+    </tr>
+  );
+}
+
+// AV package name typed in place: Enter or leaving the field renames it (Esc puts it back).
+function NameInput({ wp, onRename, readOnly }) {
+  const [name, setName] = useState(wp.name);
+  const [msg, setMsg] = useState('');
+  useEffect(() => { setName(wp.name); }, [wp.name]);
+  const commit = () => {
+    if (name.trim() === wp.name) { setName(wp.name); setMsg(''); return; }
+    const err = onRename(wp.id, name);
+    if (err) { setMsg(err); setName(wp.name); } else setMsg('');
+  };
+  return (
+    <span className="lg-name">
+      <input className="lg-name-input" value={name} disabled={readOnly} maxLength={120} aria-label="AV package name" placeholder="Work package name"
+        onChange={(ev) => setName(ev.target.value)} onBlur={commit}
+        onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.blur(); if (ev.key === 'Escape') { setName(wp.name); setMsg(''); } }} />
+      {msg && <span className="lg-name-msg">{msg}</span>}
+    </span>
+  );
+}
+
+function Group({ g, cols, span, closed, onToggle, money, liveId, focusCol, flash, readOnly, onOpen, onAdd, onEdit, onPatch, onRemove, onRevert, onRename, onRemovePackage }) {
+  const { wp, lines } = g;
+  const t = useMemo(() => workPackageTotals(lines), [lines]);
+  const band = marginBand(t.margin);
+  const changed = lines.filter((l) => l.isNew || l.isEditing).length;
+  const code = avCode(wp.code);
+  const [scopeOpen, setScopeOpen] = useState(false);
+  const at = cols.findIndex((c) => c.sum);
+  const lead = at < 0 ? cols.length : at;
+  const sums = { cost: money.fmt(t.cost), price: money.fmt(t.price), profit: money.fmt(t.profit), margin: t.price ? pct(t.margin) : '—' };
+  return <>
+    <tr className="lg-spacer"><td colSpan={span + 1} /></tr>
+    <tr className="lg-group">
+      <td colSpan={1 + lead}>
+        <div className="lg-group-in">
+          <span className="lg-code">{code}</span>
+          <NameInput wp={wp} onRename={onRename} readOnly={readOnly} />
+          <button type="button" className={'lg-toggle' + (closed ? ' is-closed' : '')} onClick={() => onToggle(wp.id)} aria-expanded={!closed}
+            aria-label="Show or hide lines" title={closed ? 'Show the line items' : 'Hide the line items'}><Icon name="chevron" size={12} /></button>
+          {!readOnly && <button type="button" className="lg-btn" onClick={() => onAdd(wp)}>+ Add line</button>}
+          <button type="button" className={'lg-scope' + (scopeOpen ? ' on' : '')} onClick={() => setScopeOpen((v) => !v)} title="Open the scope of work for this package"><Icon name="file" size={10} />Scope of Work</button>
+          {!readOnly && wp.isNew && !lines.some((l) => !l.isNew) && (
+            <button type="button" className="row-tool" onClick={() => onRemovePackage(wp.id)} title="Remove this new AV package" aria-label={'Remove AV package ' + wp.name}><Icon name="x" size={13} /></button>
+          )}
+          {changed > 0 && <span className="wl-pending">{changed} unsaved</span>}
+        </div>
+      </td>
+      {cols.slice(lead).map((c) => <td key={c.key} className={'n lg-sum' + (c.sum === 'margin' ? ' tone-' + (band ? band.key : 'none') : '')}>{c.sum ? sums[c.sum] : ''}</td>)}
+      <td />
+    </tr>
+    {scopeOpen && createPortal(<ScopeDev code={code} name={wp.name} onClose={() => setScopeOpen(false)} />, document.body)}
+    {!closed && (lines.length ? lines.map((l, i) => (
+      <Row key={l.id} l={l} no={code + '-' + (i + 1)} cols={cols} live={liveId === l.id} focusCol={liveId === l.id ? focusCol : ''} money={money} flash={flash}
+        readOnly={readOnly} onOpen={onOpen} onEdit={onEdit} onPatch={onPatch} onRemove={onRemove} onRevert={onRevert} />
+    )) : (
+      <tr className="lg-empty"><td /><td colSpan={span}>
+        {wp.isNew ? 'New AV package — add its first Cost Line Item. The package is saved with its Cost Line Items.' : 'No costing line items added yet.'}
+        {!readOnly && <button type="button" className="link-add" onClick={() => onAdd(wp)}><Icon name="plus" size={13} />Add line</button>}
+      </td></tr>
+    ))}
+  </>;
+}
+
+function ColumnsMenu({ hidden, setHidden }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDoc = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [open]);
+  const flip = (k) => setHidden((h) => (h.includes(k) ? h.filter((x) => x !== k) : [...h, k]));
+  return (
+    <span className="lg-cols" ref={box}>
+      <button type="button" className="lg-head-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        Columns · {TOTAL_COLS - hidden.length}/{TOTAL_COLS}<Icon name="chevron" size={13} />
+      </button>
+      {open && (
+        <span className="lg-cols-pop" role="menu">
+          {COLS.map((c) => (
+            <label key={c.key} className="lg-cols-opt"><input type="checkbox" checked={!hidden.includes(c.key)} onChange={() => flip(c.key)} />{c.label}</label>
+          ))}
+          {hidden.length > 0 && <button type="button" className="link-retry" onClick={() => setHidden([])}>Show all</button>}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function LineGrid({ groups, flash, readOnly, newPackage, onAddLine, onEditLine, onPatchLine, onRemoveLine, onCancelEdit, onRenamePackage, onRemovePackage }) {
+  const money = useMoney();
+  const [hidden, setHiddenState] = useState(readHidden);
+  const setHidden = (fn) => setHiddenState((h) => { const next = fn(h); try { localStorage.setItem(HIDE_KEY, JSON.stringify(next)); } catch (e) { /* not kept */ } return next; });
+  const cols = COLS.filter((c) => !hidden.includes(c.key));
+  const [closed, setClosed] = useState({});
+  const allClosed = groups.length > 0 && groups.every((g) => closed[g.wp.id]);
+  const [live, setLive] = useState({ id: '', col: '' });
+  useEffect(() => { if (readOnly) setLive({ id: '', col: '' }); }, [readOnly]);
+  // Add line: the new line opens for editing as soon as it is in the list.
+  const pending = useRef(null);
+  const lineIds = groups.map((g) => g.lines.map((l) => l.id).join(',')).join('|');
+  useEffect(() => {
+    const job = pending.current;
+    if (!job) return;
+    const g = groups.find((x) => x.wp.id === job.wpId);
+    const hit = g && g.lines.find((l) => l.isNew && !job.before.has(l.id));
+    if (!hit) return;
+    pending.current = null;
+    setLive({ id: hit.id, col: 'vendor' });
+  }, [lineIds]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const add = (wp) => {
+    if (readOnly) return;
+    const g = groups.find((x) => x.wp.id === wp.id);
+    pending.current = { wpId: wp.id, before: new Set(g ? g.lines.map((l) => l.id) : []) };
+    setClosed((c) => ({ ...c, [wp.id]: false }));
+    onAddLine(wp.id);
+  };
+  const width = 78 + cols.reduce((s, c) => s + c.w, 0) + 70;
+  return (
+    <section className="panel lg-panel">
+      <div className="lg-bar">
+        <h3>Work Packages</h3>
+        <span className="lg-bar-acts">
+          <button type="button" className="lg-head-btn" onClick={() => setClosed(allClosed ? {} : Object.fromEntries(groups.map((g) => [g.wp.id, true])))}>
+            <span className={'lg-caret' + (allClosed ? ' is-closed' : '')}><Icon name="chevron" size={13} /></span>{allClosed ? 'Expand All' : 'Collapse All'}
+          </button>
+          <ColumnsMenu hidden={hidden} setHidden={setHidden} />
+          {readOnly ? <span className="ro-tag"><Icon name="lock" size={13} />Approved · read-only</span> : newPackage}
+        </span>
+      </div>
+      <div className="lg-scroll">
+        <table className="lg" style={{ width }}>
+          <colgroup><col style={{ width: 78 }} />{cols.map((c) => <col key={c.key} style={{ width: c.w }} />)}<col style={{ width: 70 }} /></colgroup>
+          <thead>
+            <tr>
+              <th className="lg-wp">WP</th>
+              {cols.map((c) => <th key={c.key} className={c.n ? 'n' : ''} title={c.money ? c.label + ' (' + money.code + ')' : undefined}>{c.label}</th>)}
+              <th className="lg-edit-th">Edit</th>
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((g) => (
+              <Group key={g.wp.id} g={g} cols={cols} span={cols.length + 1} closed={!!closed[g.wp.id]} onToggle={(id) => setClosed((c) => ({ ...c, [id]: !c[id] }))}
+                money={money} liveId={live.id} focusCol={live.col} flash={flash} readOnly={readOnly} onOpen={(id, col) => setLive({ id, col })} onAdd={add}
+                onEdit={onEditLine} onPatch={onPatchLine} onRemove={onRemoveLine} onRevert={onCancelEdit} onRename={onRenamePackage} onRemovePackage={onRemovePackage} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="wp-foot muted small">
+        Amounts in {money.code}. Unit cost and unit price are entered in {money.base} (base currency). Changes are kept as unsaved changes; save them with the version bar below.
+      </div>
+    </section>
+  );
+}
+export default memo(LineGrid);

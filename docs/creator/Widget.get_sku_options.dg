@@ -1,0 +1,464 @@
+map Widget.get_sku_options(string quo_data)
+{
+	response = Map();
+	try
+	{
+		input_map = Map();
+		if(quo_data != null && quo_data.trim() != "")
+		{
+			input_map = quo_data.trim().toMap();
+		}
+		category_id = ifnull(input_map.get("category_id"),"").toString().trim();
+		type_id = ifnull(input_map.get("type_id"),"").toString().trim();
+		brand_id = ifnull(input_map.get("brand_id"),"").toString().trim();
+		model_name = ifnull(input_map.get("model"),"").toString().trim();
+		country_id = ifnull(input_map.get("country_id"),"").toString().trim();
+		country_index = 0;
+		if(country_id.isNumber())
+		{
+			country_index = ifnull(Country[ID == country_id.toLong()].Index_field,0);
+		}
+		tax_rate_by_id = Map();
+		tax_name_by_id = Map();
+		for each  tax_rec in Taxes[ID != 0]
+		{
+			tax_applies = false;
+			if(!country_id.isNumber())
+			{
+				tax_applies = true;
+			}
+			else if(tax_rec.Country.isEmpty())
+			{
+				tax_applies = true;
+			}
+			else if(tax_rec.Country.contains(country_id.toLong()))
+			{
+				tax_applies = true;
+			}
+			if(tax_applies)
+			{
+				tax_rate_by_id.put(tax_rec.ID.toString(),ifnull(tax_rec.Rate,0.0).toDecimal());
+				tax_name_by_id.put(tax_rec.ID.toString(),ifnull(tax_rec.Tax_Name,""));
+			}
+		}
+		vendor_id = ifnull(input_map.get("vendor_id"),"").toString().trim();
+		if(vendor_id != "" && !vendor_id.isNumber())
+		{
+			vendor_match = Vendors[Vendor_Name == vendor_id];
+			vendor_id = "";
+			if(vendor_match.count() > 0)
+			{
+				vendor_id = vendor_match.ID.toString();
+			}
+		}
+		vendor_ids = List();
+		if(vendor_id.isNumber())
+		{
+			vendor_ids.add(vendor_id.toLong());
+			selected_vendor = Vendors[ID == vendor_id.toLong()];
+			if(selected_vendor.count() > 0)
+			{
+				vendor_name = ifnull(selected_vendor.Vendor_Name,"").trim();
+				if(vendor_name != "")
+				{
+					name_scan = true;
+					for each  name_batch in {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49}
+					{
+						if(name_scan)
+						{
+							name_from = name_batch * 200 + 1;
+							name_to = name_from + 199;
+							name_records = Vendors[ID != 0] sort by Vendor_Name range from name_from to name_to;
+							if(name_records.count() < 200)
+							{
+								name_scan = false;
+							}
+							for each  same_name_vendor in name_records
+							{
+								if(ifnull(same_name_vendor.Vendor_Name,"").trim().toLowerCase() == vendor_name.toLowerCase() && !vendor_ids.contains(same_name_vendor.ID))
+								{
+									vendor_ids.add(same_name_vendor.ID);
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+		if(ifnull(input_map.get("list"),"").toString() == "vendor_check")
+		{
+			check_vendor = Vendors[ID == ifnull(input_map.get("vendor_id"),"0").toString().toLong()];
+			vendor_books_ok = true;
+			if(country_index == 1 && ifnull(check_vendor.UAE_ZB_ID,"") == "")
+			{
+				vendor_books_ok = false;
+			}
+			if(country_index == 2 && ifnull(check_vendor.SAR_ZB_ID,"") == "")
+			{
+				vendor_books_ok = false;
+			}
+			return {"status":"success","books_ok":vendor_books_ok};
+		}
+		if(ifnull(input_map.get("list"),"").toString() == "vendors")
+		{
+			search_text = ifnull(input_map.get("search"),"").toString().trim();
+			page_text = ifnull(input_map.get("page"),"1").toString();
+			page_no = 1;
+			if(page_text.isNumber() && page_text.toLong() > 1)
+			{
+				page_no = page_text.toLong();
+			}
+			page_size = 200;
+			country_vendor_ids = List();
+			other_vendor_ids = List();
+			scan_more = true;
+			for each  vendor_batch in {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49}
+			{
+				if(scan_more)
+				{
+					range_from = vendor_batch * 200 + 1;
+					range_to = range_from + 199;
+					if(search_text == "")
+					{
+						vendor_records = Vendors[ID != 0] sort by Vendor_Name range from range_from to range_to;
+					}
+					else
+					{
+						vendor_records = Vendors[Vendor_Name.contains(search_text)] sort by Vendor_Name range from range_from to range_to;
+					}
+					if(vendor_records.count() < 200)
+					{
+						scan_more = false;
+					}
+					for each  vendor_rec in vendor_records
+					{
+						if(ifnull(vendor_rec.Status,"") != "Inactive" && ifnull(vendor_rec.Vendor_Name,"").trim() != "")
+						{
+							in_country = true;
+							if(country_id.isNumber())
+							{
+								in_country = vendor_rec.Vendor_Org_Country.contains(country_id.toLong());
+							}
+							if(in_country)
+							{
+								country_vendor_ids.add(vendor_rec.ID);
+							}
+							else
+							{
+								other_vendor_ids.add(vendor_rec.ID);
+							}
+						}
+					}
+				}
+			}
+			ordered_vendor_ids = List();
+			ordered_vendor_ids.addAll(country_vendor_ids);
+			ordered_vendor_ids.addAll(other_vendor_ids);
+			start_index = (page_no - 1) * page_size;
+			vendor_options = List();
+			position = 0;
+			for each  ordered_id in ordered_vendor_ids
+			{
+				if(position >= start_index && vendor_options.size() < page_size)
+				{
+					vendor_rec = Vendors[ID == ordered_id];
+					vendor_books_ok = true;
+					if(country_index == 1 && ifnull(vendor_rec.UAE_ZB_ID,"") == "")
+					{
+						vendor_books_ok = false;
+					}
+					if(country_index == 2 && ifnull(vendor_rec.SAR_ZB_ID,"") == "")
+					{
+						vendor_books_ok = false;
+					}
+					vendor_options.add({"ID":vendor_rec.ID.toString(),"display_value":ifnull(vendor_rec.Vendor_Name,"").trim(),"books_ok":vendor_books_ok});
+				}
+				position = position + 1;
+			}
+			return {"status":"success","vendors":vendor_options,"page":page_no,"has_more":ordered_vendor_ids.size() > start_index + page_size};
+		}
+		category_options = List();
+		type_options = List();
+		brand_options = List();
+		model_options = List();
+		sku_options = List();
+		category_valid = false;
+		type_valid = false;
+		brand_valid = false;
+		model_valid = false;
+		allowed_ids = List();
+		category_ids = List();
+		vendor_product_count = 0;
+		vendor_country_count = 0;
+		vendor_products = Product[ID == 0];
+		if(vendor_ids.size() > 0)
+		{
+			if(country_index == 1)
+			{
+				vendor_products = Product[Category != null && (Vendor_UAE in vendor_ids || Vendor in vendor_ids)];
+			}
+			else if(country_index == 2)
+			{
+				vendor_products = Product[Category != null && (Vendor_SAR in vendor_ids || Vendor in vendor_ids)];
+			}
+			else
+			{
+				vendor_products = Product[Category != null && (Vendor in vendor_ids || Vendor_UAE in vendor_ids || Vendor_SAR in vendor_ids)];
+			}
+		}
+		for each  product_rec in vendor_products
+		{
+			country_ok = true;
+			if(country_id.isNumber())
+			{
+				country_ok = product_rec.Country1.contains(country_id.toLong());
+			}
+			vendor_product_count = vendor_product_count + 1;
+			if(country_ok)
+			{
+				vendor_country_count = vendor_country_count + 1;
+			}
+			if(ifnull(product_rec.Status,"") != "Inactive" && country_ok)
+			{
+				allowed_ids.add(product_rec.ID);
+				if(!category_ids.contains(product_rec.Category))
+				{
+					category_ids.add(product_rec.Category);
+				}
+			}
+		}
+		vendor_filter = false;
+		if(vendor_ids.size() > 0 && category_ids.size() > 0)
+		{
+			vendor_filter = true;
+		}
+		if(!vendor_filter)
+		{
+			vendor_ids = List();
+			for each  category_rec in Category[ID != 0]
+			{
+				if(Product[Category == category_rec.ID && Status != "Inactive"].count() > 0)
+				{
+					category_ids.add(category_rec.ID);
+				}
+			}
+		}
+		if(category_ids.size() > 0)
+		{
+			for each  category_rec in Category[ID in category_ids] sort by Category_Name
+			{
+				category_options.add({"ID":category_rec.ID.toString(),"display_value":ifnull(category_rec.Category_Name,"")});
+				if(category_rec.ID.toString() == category_id || ifnull(category_rec.Category_Name,"") == category_id)
+				{
+					category_valid = true;
+					category_id = category_rec.ID.toString();
+				}
+			}
+		}
+		if(category_valid)
+		{
+			type_ids = List();
+			if(vendor_ids.size() > 0)
+			{
+				for each  product_rec in Product[Category == category_id.toLong() && ID in allowed_ids]
+				{
+					if(product_rec.Type_form != null && !type_ids.contains(product_rec.Type_form))
+					{
+						type_ids.add(product_rec.Type_form);
+					}
+				}
+			}
+			else
+			{
+				for each  type_rec in Type_form[ID != 0]
+				{
+					if(Product[Category == category_id.toLong() && Type_form == type_rec.ID && Status != "Inactive"].count() > 0)
+					{
+						type_ids.add(type_rec.ID);
+					}
+				}
+			}
+			if(type_ids.size() > 0)
+			{
+				for each  type_rec in Type_form[ID in type_ids] sort by Type_Name
+				{
+					type_options.add({"ID":type_rec.ID.toString(),"display_value":ifnull(type_rec.Type_Name,"")});
+					if(type_rec.ID.toString() == type_id || ifnull(type_rec.Type_Name,"") == type_id)
+					{
+						type_valid = true;
+						type_id = type_rec.ID.toString();
+					}
+				}
+			}
+			if(type_valid)
+			{
+				brand_ids = List();
+				if(vendor_ids.size() > 0)
+				{
+					type_list = Product[Category == category_id.toLong() && Type_form == type_id.toLong() && ID in allowed_ids];
+				}
+				else
+				{
+					type_list = Product[Category == category_id.toLong() && Type_form == type_id.toLong() && Status != "Inactive"];
+				}
+				for each  product_rec in type_list
+				{
+					if(ifnull(product_rec.Status,"") != "Inactive" && product_rec.Brand != null)
+					{
+						if(!brand_ids.contains(product_rec.Brand))
+						{
+							brand_ids.add(product_rec.Brand);
+						}
+					}
+				}
+				if(brand_ids.size() > 0)
+				{
+					for each  brand_rec in Brand[ID in brand_ids] sort by Brand_Name
+					{
+						brand_options.add({"ID":brand_rec.ID.toString(),"display_value":ifnull(brand_rec.Brand_Name,"")});
+						if(brand_rec.ID.toString() == brand_id || ifnull(brand_rec.Brand_Name,"") == brand_id)
+						{
+							brand_valid = true;
+							brand_id = brand_rec.ID.toString();
+						}
+					}
+				}
+			}
+			if(brand_valid)
+			{
+				if(vendor_ids.size() > 0)
+				{
+					brand_list = Product[Category == category_id.toLong() && Type_form == type_id.toLong() && Brand == brand_id.toLong() && ID in allowed_ids] sort by SKU;
+				}
+				else
+				{
+					brand_list = Product[Category == category_id.toLong() && Type_form == type_id.toLong() && Brand == brand_id.toLong() && Status != "Inactive"] sort by SKU;
+				}
+				for each  product_rec in brand_list
+				{
+					product_model = ifnull(product_rec.Model,"").trim();
+					product_ok = true;
+					if(vendor_ids.size() == 0 && country_id.isNumber())
+					{
+						product_ok = product_rec.Country1.contains(country_id.toLong());
+					}
+					if(ifnull(product_rec.Status,"") != "Inactive" && product_model != "" && product_ok)
+					{
+						if(!model_options.contains(product_model))
+						{
+							model_options.add(product_model);
+						}
+					}
+				}
+				model_options = model_options.sort(true);
+				model_valid = model_options.contains(model_name);
+			}
+			if(brand_valid)
+			{
+				for each  product_rec in brand_list
+				{
+					product_ok = true;
+					if(vendor_ids.size() == 0 && country_id.isNumber())
+					{
+						product_ok = product_rec.Country1.contains(country_id.toLong());
+					}
+					model_ok = true;
+					if(model_valid)
+					{
+						model_ok = ifnull(product_rec.Model,"").trim() == model_name;
+					}
+					if(ifnull(product_rec.Status,"") != "Inactive" && model_ok && product_ok)
+					{
+						vendor_map = {"ID":"","display_value":""};
+						default_vendor = product_rec.Vendor;
+						if(country_index == 1 && product_rec.Vendor_UAE != null)
+						{
+							default_vendor = product_rec.Vendor_UAE;
+						}
+						if(country_index == 2 && product_rec.Vendor_SAR != null)
+						{
+							default_vendor = product_rec.Vendor_SAR;
+						}
+						if(default_vendor != null)
+						{
+							default_vendor_rec = Vendors[ID == default_vendor];
+							vendor_books_ok = true;
+							if(country_index == 1 && ifnull(default_vendor_rec.UAE_ZB_ID,"") == "")
+							{
+								vendor_books_ok = false;
+							}
+							if(country_index == 2 && ifnull(default_vendor_rec.SAR_ZB_ID,"") == "")
+							{
+								vendor_books_ok = false;
+							}
+							vendor_map = {"ID":default_vendor.toString(),"display_value":ifnull(default_vendor_rec.Vendor_Name,""),"books_ok":vendor_books_ok};
+						}
+						unit_map = {"ID":"","display_value":""};
+						if(product_rec.Unit != null)
+						{
+							unit_map = {"ID":product_rec.Unit.toString(),"display_value":ifnull(product_rec.Unit.Unit_Name,"")};
+						}
+						sku_tax_rate = -1.0;
+						sku_tax_name = "";
+						if(product_rec.Tax != null)
+						{
+							if(tax_rate_by_id.containKey(product_rec.Tax.toString()))
+							{
+								sku_tax_rate = tax_rate_by_id.get(product_rec.Tax.toString());
+								sku_tax_name = tax_name_by_id.get(product_rec.Tax.toString());
+							}
+						}
+						sku_options.add({"ID":product_rec.ID.toString(),"display_value":ifnull(product_rec.SKU,""),"item_name":ifnull(product_rec.Item_Name,""),"description":ifnull(product_rec.Item_Description,""),"vendor":vendor_map,"unit":unit_map,"unit_cost_aed":ifnull(product_rec.Unit_Cost_AED,0.0).toDecimal().round(2),"unit_cost_sar":ifnull(product_rec.Unit_Cost_SAR,0.0).toDecimal().round(2),"warranty_years":ifnull(product_rec.Warranty,0),"model":ifnull(product_rec.Model,"").trim(),"tax_rate":sku_tax_rate,"tax_name":sku_tax_name});
+					}
+				}
+			}
+		}
+		selected_map = {"vendor_id":vendor_id,"category_id":"","type_id":"","brand_id":"","model":"","vendor_filter":vendor_filter};
+		if(category_valid)
+		{
+			selected_map.put("category_id",category_id);
+		}
+		if(type_valid)
+		{
+			selected_map.put("type_id",type_id);
+		}
+		if(brand_valid)
+		{
+			selected_map.put("brand_id",brand_id);
+		}
+		if(model_valid)
+		{
+			selected_map.put("model",model_name);
+		}
+		unit_options = List();
+		for each  unit_rec in Units[ID != 0] sort by Unit_Name
+		{
+			if(ifnull(unit_rec.Unit_Name,"") != "")
+			{
+				unit_options.add({"ID":unit_rec.ID.toString(),"display_value":unit_rec.Unit_Name});
+			}
+		}
+		empty_reason = "";
+		if(category_options.size() == 0 && vendor_id.isNumber())
+		{
+			if(vendor_product_count == 0)
+			{
+				empty_reason = "NO_PRODUCTS";
+			}
+			else if(vendor_country_count == 0)
+			{
+				empty_reason = "OTHER_COUNTRY";
+			}
+			else
+			{
+				empty_reason = "INACTIVE";
+			}
+		}
+		response = {"status":"success","selected":selected_map,"categories":category_options,"types":type_options,"brands":brand_options,"models":model_options,"skus":sku_options,"units":unit_options,"empty_reason":empty_reason};
+	}
+	catch (e)
+	{
+		response = {"status":"error","code":"EXCEPTION","message":e.toString()};
+	}
+	return response;
+}

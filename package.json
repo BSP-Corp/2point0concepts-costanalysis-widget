@@ -1,0 +1,22 @@
+{
+  "name": "cost-analysis-widget",
+  "private": true,
+  "version": "0.1.0",
+  "description": "2Point0 Concepts - Cost Analysis widget (Zoho Creator, SDK v2, React) - static v0.1",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "demo": "node serve-app.js 4610",
+    "pack": "node scripts/clean-pack.mjs && vite build && find . -name '.DS_Store' -not -path './node_modules/*' -delete && zet pack && node scripts/verify-pack.mjs",
+    "concepts": "vite build --config vite.concepts.config.js && vite preview --config vite.concepts.config.js",
+    "concepts:build": "vite build --config vite.concepts.config.js"
+  },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "4.3.4",
+    "vite": "5.4.11"
+  }
+}

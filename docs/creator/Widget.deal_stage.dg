@@ -1,0 +1,136 @@
+map Widget.deal_stage(string quo_data)
+{
+	response = Map();
+	try 
+	{
+		data = Map();
+		if(quo_data != null && quo_data.trim() != "")
+		{
+			data = quo_data.trim().toMap();
+		}
+		estimate_id = ifnull(data.get("ID"),"").toString().trim();
+		action = ifnull(data.get("action"),"list").toString().trim();
+		if(estimate_id == "" || !estimate_id.isNumber())
+		{
+			response = {"status":"error","code":"INVALID","message":"Estimate ID is required"};
+		}
+		else
+		{
+			estimate = Estimate[ID == estimate_id.toLong()];
+			if(estimate.count() == 0)
+			{
+				response = {"status":"error","code":"NOT_FOUND","message":"Estimate not found"};
+			}
+			else if(action == "deals")
+			{
+				searchText = ifnull(data.get("search"),"").toString().trim().replaceAll("[(),:]","");
+				crmDeals = List();
+				if(searchText == "")
+				{
+					crmDeals = zoho.crm.getRecords("Deals",1,25,Map(),"crm");
+				}
+				else
+				{
+					crmDeals = zoho.crm.searchRecords("Deals","(Deal_Name:starts_with:" + searchText + ")",1,25,Map(),"crm");
+				}
+				dealList = List();
+				for each  crmDeal in crmDeals
+				{
+					if(crmDeal.get("id") != null)
+					{
+						accountName = "";
+						if(crmDeal.get("Account_Name") != null)
+						{
+							accountName = ifnull(crmDeal.get("Account_Name").get("name"),"");
+						}
+						dealList.add({"id":crmDeal.get("id").toString(),"name":ifnull(crmDeal.get("Deal_Name"),""),"account":accountName,"stage":ifnull(crmDeal.get("Stage"),"")});
+					}
+				}
+				response = {"status":"success","deals":dealList};
+			}
+			else
+			{
+				stages = List();
+				fields_resp = invokeurl
+				[
+					url :"https://www.zohoapis.com/crm/v2/settings/fields?module=deals"
+					type :GET
+					connection:"z_crm"
+				];
+				if(fields_resp != null && fields_resp.get("fields") != null)
+				{
+					for each  fld in fields_resp.get("fields")
+					{
+						if(fld.get("api_name") == "Stage" && fld.get("pick_list_values") != null)
+						{
+							for each  pv in fld.get("pick_list_values")
+							{
+								stage_name = ifnull(pv.get("display_value"),pv.get("actual_value"));
+								if(stage_name != null && !stages.contains(stage_name))
+								{
+									stages.add(stage_name);
+								}
+							}
+						}
+					}
+				}
+				if(action == "list")
+				{
+					if(stages.size() == 0)
+					{
+						response = {"status":"error","code":"CRM_STAGES","message":"CRM stages could not be read. Add the scope ZohoCRM.settings.fields.READ to the connection crm."};
+					}
+					else
+					{
+						response = {"status":"success","stages":stages,"current":ifnull(estimate.Deal_Stage,"")};
+					}
+				}
+				else if(action == "update")
+				{
+					new_stage = ifnull(data.get("stage"),"").toString().trim();
+					crm_id = "";
+					if(estimate.Deals != null)
+					{
+						crm_id = estimate.Deals.toString().trim();
+					}
+					if(new_stage == "")
+					{
+						response = {"status":"error","code":"INVALID","message":"Stage is required"};
+					}
+					else if(stages.size() > 0 && !stages.contains(new_stage))
+					{
+						response = {"status":"error","code":"INVALID","message":"'" + new_stage + "' is not a CRM deal stage"};
+					}
+					else if(crm_id == "" || !crm_id.isNumber())
+					{
+						response = {"status":"error","code":"NO_DEAL","message":"This Estimate is not linked to a CRM deal"};
+					}
+					else
+					{
+						update_map = Map();
+						update_map.put("Stage",new_stage);
+						crm_resp = zoho.crm.updateRecord("Deals",crm_id.toLong(),update_map,Map(),"crm");
+						if(crm_resp != null && crm_resp.get("id") != null)
+						{
+							estimate.Deal_Stage=new_stage;
+							response = {"status":"success","stage":new_stage};
+						}
+						else
+						{
+							response = {"status":"error","code":"CRM_UPDATE","message":"CRM did not accept the update: " + crm_resp};
+						}
+					}
+				}
+				else
+				{
+					response = {"status":"error","code":"INVALID","message":"Unknown action: " + action};
+				}
+			}
+		}
+	}
+	catch (e)
+	{
+		response = {"status":"error","code":"EXCEPTION","message":e.toString()};
+	}
+	return response;
+}

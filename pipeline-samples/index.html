@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deal Pipeline Samples</title>
+<style>
+/* Pipeline samples for the Cost Analysis widget (demo only). Same stages and colours as config/constants.js CRM_STAGES. */
+:root{--ink:#0f172a;--ink-2:#334155;--muted:#64748b;--line:#e2e8f0;--line-2:#f1f5f9;--bg:#f6f7fb;--surface:#fff;--blue:#2563eb;--indigo:#3730a3;--ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1280px;margin:0 auto;padding:24px 20px 60px;display:grid;gap:18px}
+h1{margin:0;font-size:22px;letter-spacing:-.01em}
+.lead{margin:4px 0 0;color:var(--muted)}
+.state{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
+.state b{color:var(--ink)}
+.state button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 10px;font:inherit;cursor:pointer}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 22px -18px rgba(15,23,42,.3);overflow:hidden}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line-2);background:#fbfcfe}
+.card-head b{font-size:14px}
+.card-head span{font-size:12.5px;color:var(--muted)}
+.tag{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--blue);margin-right:8px}
+.card-body{padding:18px}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.label{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.dates{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:12px}
+.date-col b{display:block;font-size:15px;letter-spacing:.04em;color:#475569}
+.date-col span{font-size:13px;color:var(--ink-2)}
+.date-col.right{text-align:right}
+.clock{display:inline-flex;align-items:center;gap:6px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:9px 16px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.on{opacity:1}
+
+/* ---------- 1. CRM chevron pipeline (like Zoho CRM) ---------- */
+.s1{display:flex;align-items:stretch;gap:12px}
+.s1-track{position:relative;flex:1;display:flex;align-items:stretch;min-width:0}
+.s1-arrow{flex:none;width:34px;border:1px solid var(--line);background:#fff;color:#94a3b8;cursor:pointer;clip-path:polygon(40% 0,100% 0,100% 100%,40% 100%,0 50%)}
+.s1-arrow.next{clip-path:polygon(0 0,60% 0,100% 50%,60% 100%,0 100%)}
+.s1-scroll{flex:1;display:flex;overflow-x:auto;scrollbar-width:none;scroll-behavior:smooth}
+.s1-scroll::-webkit-scrollbar{display:none}
+.s1-step{position:relative;flex:none;display:flex;align-items:center;gap:8px;height:44px;padding:0 26px 0 30px;margin-right:-10px;border:0;background:#fff;color:#334155;font-size:14px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;cursor:pointer;
+  clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%,14px 50%);transition:background-color .2s var(--ease),color .2s var(--ease)}
+.s1-step{background:#eef2f7}
+.s1-step:hover{background:#e2e8f0}
+.s1-step.done{color:#3730a3;background:#e0e7ff}
+.s1-step.current{background:#3730a3;color:#fff}
+.s1-step.current .caret{display:inline-block}
+.caret{display:none;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid currentColor}
+.s1-step.won.current{background:#059669}
+.s1-step.lost.current{background:#e11d48}
+.s1-step svg{width:17px;height:17px}
+.s1-out{display:flex;gap:8px;align-items:center}
+.out-btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-radius:6px;cursor:pointer;border:1px solid}
+.out-btn.won{background:#ecfdf5;border-color:#a7f3d0;color:#047857}
+.out-btn.lost{background:#fff1f2;border-color:#fecdd3;color:#be123c}
+.out-btn:hover{filter:brightness(.97)}
+.out-btn svg{width:18px;height:18px}
+
+/* ---------- 2. Colour segment bar ---------- */
+.s2-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.s2-pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;font-weight:700;font-size:13px;border:0;cursor:pointer}
+.s2-meta{display:flex;gap:18px;font-size:12.5px;color:var(--muted)}
+.s2-meta b{color:var(--ink)}
+.s2-bar{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.s2-seg{border:0;padding:0;background:transparent;cursor:pointer;text-align:left;display:grid;gap:6px}
+.s2-seg i{display:block;height:10px;border-radius:999px;background:#e5e7eb;transition:transform .2s var(--ease),background-color .25s var(--ease)}
+.s2-seg.reached i{background:var(--c)}
+.s2-seg.current i{transform:scaleY(1.5);box-shadow:0 0 0 3px var(--soft)}
+.s2-seg:hover i{transform:scaleY(1.4)}
+.s2-seg span{font-size:11.5px;font-weight:600;color:#94a3b8;line-height:1.25}
+.s2-seg.reached span{color:var(--t)}
+.s2-seg.current span{font-weight:800}
+
+/* ---------- 3. Numbered stepper ---------- */
+.s3{position:relative;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));padding:4px 0}
+.s3-line{position:absolute;left:5%;right:5%;top:20px;height:3px;background:#e5e7eb;border-radius:3px}
+.s3-fill{position:absolute;left:5%;top:20px;height:3px;background:linear-gradient(90deg,#6366f1,#2563eb);border-radius:3px;transition:width .4s var(--ease)}
+.s3-step{position:relative;border:0;background:transparent;cursor:pointer;display:grid;justify-items:center;gap:8px;padding:0 4px}
+.s3-dot{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#fff;border:2px solid #e2e8f0;color:#94a3b8;font-weight:800;font-size:13px;transition:all .25s var(--ease)}
+.s3-step.done .s3-dot{background:var(--c);border-color:var(--c);color:#fff}
+.s3-step.current .s3-dot{background:#fff;border-color:var(--c);color:var(--c);box-shadow:0 0 0 6px var(--soft)}
+.s3-step:hover .s3-dot{transform:translateY(-2px)}
+.s3-name{font-size:12px;font-weight:600;color:#64748b;text-align:center;line-height:1.25}
+.s3-step.current .s3-name{color:var(--t);font-weight:800}
+.s3-foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:10px;flex-wrap:wrap}
+.s3-badge{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
+.s3-badge b{color:var(--ink)}
+
+/* ---------- 4. Current-stage card ---------- */
+.s4{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,2fr);gap:18px;align-items:stretch}
+.s4-card{border-radius:12px;padding:16px;color:#fff;display:grid;gap:10px;align-content:start;transition:background .3s var(--ease)}
+.s4-card small{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
+.s4-card h3{margin:0;font-size:22px;letter-spacing:-.01em}
+.s4-nav{display:flex;gap:8px}
+.s4-nav button{flex:1;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.14);color:#fff;border-radius:8px;padding:7px 10px;cursor:pointer;font-weight:600}
+.s4-nav button:hover{background:rgba(255,255,255,.24)}
+.s4-nav button:disabled{opacity:.45;cursor:default}
+.s4-right{display:grid;gap:14px;align-content:center}
+.s4-dots{display:flex;flex-wrap:wrap;gap:6px}
+.s4-dot{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;color:#64748b;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.s4-dot::before{content:"";width:8px;height:8px;border-radius:50%;background:#cbd5e1}
+.s4-dot.reached::before{background:var(--c)}
+.s4-dot.current{border-color:var(--c);color:var(--t);background:var(--soft)}
+.s4-time{display:grid;gap:6px}
+.s4-time-bar{position:relative;height:8px;border-radius:999px;background:#eef2f7}
+.s4-time-bar u{position:absolute;left:0;top:0;bottom:0;border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#2563eb)}
+.s4-time-bar em{position:absolute;top:-4px;width:2px;height:16px;background:#0f172a}
+.s4-time-labels{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.s4-time-labels b{color:var(--ink)}
+@media (max-width:820px){.s4{grid-template-columns:1fr}}
+
+/* ---------- 5. Date timeline ---------- */
+.s5-axis{position:relative;height:74px;margin:6px 8px 0}
+.s5-rail{position:absolute;left:0;right:0;top:46px;height:6px;border-radius:999px;background:#eef2f7}
+.s5-done{position:absolute;left:0;top:46px;height:6px;border-radius:999px;background:linear-gradient(90deg,#a5b4fc,#4f46e5);transition:width .4s var(--ease)}
+.s5-today{position:absolute;top:30px;transform:translateX(-50%);display:grid;justify-items:center;gap:2px;font-size:11px;font-weight:700;color:#0f172a}
+.s5-today i{width:2px;height:26px;background:#0f172a}
+.s5-end{position:absolute;top:0;font-size:12px;color:var(--muted)}
+.s5-end b{display:block;color:var(--ink);font-size:13px}
+.s5-end.r{right:0;text-align:right}
+.s5-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.s5-chip{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600;color:#475569;cursor:pointer;transition:all .2s var(--ease)}
+.s5-chip.reached{border-color:var(--c);color:var(--t)}
+.s5-chip.current{background:var(--c);border-color:var(--c);color:#fff;box-shadow:0 6px 14px -8px var(--c)}
+.s5-out{display:inline-flex;padding:3px;border-radius:10px;background:#f1f5f9;gap:3px}
+.s5-out button{border:0;background:transparent;border-radius:8px;padding:6px 12px;font-weight:700;font-size:12.5px;color:#64748b;cursor:pointer}
+.s5-out button.won.on{background:#059669;color:#fff}
+.s5-out button.lost.on{background:#e11d48;color:#fff}
+.s5-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+
+@media (max-width:900px){.s2-bar,.s3{grid-template-columns:repeat(5,minmax(0,1fr));row-gap:14px}.s3-line,.s3-fill{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Deal Pipeline Samples</h1>
+    <p class="lead">Five designs for the CRM deal stage bar in the Cost Analysis widget. All use the real 10 stages and colours, the deal start and closing dates, and Won / Lost actions. Click any stage or button to try it. In the widget, a click opens the existing "Change stage" popup.</p>
+  </header>
+  <div class="state">Current stage: <b id="cur"></b> · Start <b>Oct 7, 2026</b> · Closing <b>Oct 30, 2026</b> · Today <b>Oct 16, 2026</b> <button type="button" id="reset">Reset</button></div>
+
+  <section class="card"><div class="card-head"><div><span class="tag">SAMPLE 1</span><b>CRM chevron pipeline</b></div><span>Like Zoho CRM: arrow steps, dropdown on the current stage, Won / Lost buttons</span></div>
+    <div class="card-body"><div class="dates"><div class="date-col"><b>START</b><span>Oct 7, 2026</span></div><div class="date-col right"><b>CLOSING</b><span class="clock">⏱ <b style="font-size:13px;color:var(--ink)">Oct 30, 2026</b></span></div></div><div id="s1"></div></div></section>
+
+  <section class="card"><div class="card-head"><div><span class="tag">SAMPLE 2</span><b>Colour segment bar</b></div><span>One thin coloured bar per stage, stage pill and dates above</span></div>
+    <div class="card-body" id="s2"></div></section>
+
+  <section class="card"><div class="card-head"><div><span class="tag">SAMPLE 3</span><b>Numbered stepper</b></div><span>Numbered circles on one line, ticks for completed stages, a ring on the current stage</span></div>
+    <div class="card-body" id="s3"></div></section>
+
+  <section class="card"><div class="card-head"><div><span class="tag">SAMPLE 4</span><b>Current-stage card</b></div><span>A large card for the current stage with Previous / Next, all stages as chips, time to closing</span></div>
+    <div class="card-body" id="s4"></div></section>
+
+  <section class="card"><div class="card-head"><div><span class="tag">SAMPLE 5</span><b>Date timeline</b></div><span>Start → Closing timeline with today's marker, stage chips and a Won / Lost switch</span></div>
+    <div class="card-body" id="s5"></div></section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const STAGES = [
+  { key: 'Needs Analysis', bar: '#84cc16', soft: '#ecfccb', text: '#4d7c0f' },
+  { key: 'Value Proposition', bar: '#fb7a1e', soft: '#ffedd5', text: '#c2410c' },
+  { key: 'Quote Request', bar: '#e040fb', soft: '#fae8ff', text: '#a21caf' },
+  { key: 'Quote Submitted', bar: '#0ea5e9', soft: '#e0f2fe', text: '#0369a1' },
+  { key: 'In Discussion', bar: '#14c8b4', soft: '#ccfbf1', text: '#0f766e' },
+  { key: 'Likely to Win', bar: '#22c55e', soft: '#dcfce7', text: '#15803d' },
+  { key: 'Contract Negotiation', bar: '#6d6af8', soft: '#e0e7ff', text: '#4338ca' },
+  { key: 'Inactive', bar: '#fbbf24', soft: '#fef3c7', text: '#b45309' },
+  { key: 'Closed Won', bar: '#10b981', soft: '#d1fae5', text: '#047857' },
+  { key: 'Closed Lost', bar: '#f43f5e', soft: '#ffe4e6', text: '#be123c' }
+];
+const START = new Date('2026-10-07'), CLOSE = new Date('2026-10-30'), TODAY = new Date('2026-10-16');
+const DAY = 864e5, totalDays = Math.round((CLOSE - START) / DAY), elapsed = Math.round((TODAY - START) / DAY), left = totalDays - elapsed;
+const WON = 8, LOST = 9;
+let cur = 6;
+const vars = (s) => `--c:${s.bar};--soft:${s.soft};--t:${s.text}`;
+const thumbUp = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 21h4V9H2v12zm20-11a2 2 0 0 0-2-2h-6.3l1-4.6v-.3c0-.4-.2-.8-.4-1.1L13.2 1 6.6 7.6C6.2 8 6 8.5 6 9v10a2 2 0 0 0 2 2h9c.8 0 1.5-.5 1.8-1.2l3-7.1c.1-.2.2-.5.2-.7v-2z"/></svg>';
+const thumbDown = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 3h-4v12h4V3zM2 14a2 2 0 0 0 2 2h6.3l-1 4.6v.3c0 .4.2.8.4 1.1l1.1 1 6.6-6.6c.4-.4.6-.9.6-1.4V5a2 2 0 0 0-2-2H7c-.8 0-1.5.5-1.8 1.2l-3 7.1c-.1.2-.2.5-.2.7v2z"/></svg>';
+function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1800); }
+function set(i, how) { cur = i; render(); toast((how || 'Stage') + ' → ' + STAGES[i].key + ' (in the widget this opens the Change stage popup)'); }
+
+function s1() {
+  const steps = STAGES.map((s, i) => `<button type="button" class="s1-step${i < cur && i < WON ? ' done' : ''}${i === cur ? ' current' : ''}${i === WON ? ' won' : ''}${i === LOST ? ' lost' : ''}" data-i="${i}">${i === WON ? thumbUp : i === LOST ? thumbDown : ''}${s.key}<span class="caret"></span></button>`).join('');
+  return `<div class="s1"><div class="s1-track"><button class="s1-arrow" type="button" data-scroll="-1" aria-label="Earlier stages">‹</button><div class="s1-scroll" id="s1scroll">${steps}</div><button class="s1-arrow next" type="button" data-scroll="1" aria-label="Later stages">›</button></div>
+    <div class="s1-out"><button type="button" class="out-btn won" data-i="${WON}" aria-label="Mark as Closed Won">${thumbUp}▾</button><button type="button" class="out-btn lost" data-i="${LOST}" aria-label="Mark as Closed Lost">${thumbDown}▾</button></div></div>`;
+}
+function s2() {
+  const s = STAGES[cur];
+  return `<div class="s2-top"><button type="button" class="s2-pill" style="background:${s.soft};color:${s.text}" data-i="${cur}">● ${s.key} ▾</button>
+    <div class="s2-meta"><span>Start <b>Oct 7, 2026</b></span><span>Closing <b>Oct 30, 2026</b></span><span><b>${left}</b> days left</span></div></div>
+    <div class="s2-bar">${STAGES.map((x, i) => `<button type="button" class="s2-seg${i <= cur ? ' reached' : ''}${i === cur ? ' current' : ''}" style="${vars(x)}" data-i="${i}"><i></i><span>${x.key}</span></button>`).join('')}</div>`;
+}
+function s3() {
+  const pct = (cur / (STAGES.length - 1)) * 90;
+  return `<div class="s3"><div class="s3-line"></div><div class="s3-fill" style="width:${pct}%"></div>${STAGES.map((x, i) => `<button type="button" class="s3-step${i < cur ? ' done' : ''}${i === cur ? ' current' : ''}" style="${vars(x)}" data-i="${i}"><span class="s3-dot">${i < cur ? '✓' : i + 1}</span><span class="s3-name">${x.key}</span></button>`).join('')}</div>
+    <div class="s3-foot"><span class="s3-badge">Step <b>${cur + 1}</b> of ${STAGES.length} · <b>${STAGES[cur].key}</b></span><span class="s3-badge">Start <b>Oct 7</b> → Closing <b>Oct 30, 2026</b> · <b>${left}</b> days left</span></div>`;
+}
+function s4() {
+  const s = STAGES[cur];
+  return `<div class="s4"><div class="s4-card" style="background:linear-gradient(135deg,${s.bar},${s.text})"><small>Current stage · ${cur + 1} of ${STAGES.length}</small><h3>${s.key}</h3>
+      <div class="s4-nav"><button type="button" data-i="${Math.max(0, cur - 1)}" ${cur === 0 ? 'disabled' : ''}>‹ ${cur > 0 ? STAGES[cur - 1].key : 'Previous'}</button><button type="button" data-i="${Math.min(STAGES.length - 1, cur + 1)}" ${cur === STAGES.length - 1 ? 'disabled' : ''}>${cur < STAGES.length - 1 ? STAGES[cur + 1].key : 'Next'} ›</button></div></div>
+    <div class="s4-right"><div class="s4-dots">${STAGES.map((x, i) => `<button type="button" class="s4-dot${i <= cur ? ' reached' : ''}${i === cur ? ' current' : ''}" style="${vars(x)}" data-i="${i}">${x.key}</button>`).join('')}</div>
+      <div class="s4-time"><div class="s4-time-labels"><span>Start <b>Oct 7, 2026</b></span><span><b>${left} days</b> to closing</span><span>Closing <b>Oct 30, 2026</b></span></div>
+        <div class="s4-time-bar"><u style="width:${(elapsed / totalDays) * 100}%"></u><em style="left:${(elapsed / totalDays) * 100}%"></em></div></div></div></div>`;
+}
+function s5() {
+  const p = (elapsed / totalDays) * 100;
+  const outcome = cur === WON ? 'won' : cur === LOST ? 'lost' : '';
+  return `<div class="s5-head"><span class="label">CRM deal progress · ${STAGES[cur].key}</span><div class="s5-out"><button type="button" class="won${outcome === 'won' ? ' on' : ''}" data-i="${WON}">👍 Won</button><button type="button" class="lost${outcome === 'lost' ? ' on' : ''}" data-i="${LOST}">👎 Lost</button></div></div>
+    <div class="s5-axis"><div class="s5-end"><b>Start</b>Oct 7, 2026</div><div class="s5-end r"><b>Closing</b>Oct 30, 2026</div><div class="s5-rail"></div><div class="s5-done" style="width:${p}%"></div>
+      <div class="s5-today" style="left:${p}%">Today · ${left}d left<i></i></div></div>
+    <div class="s5-chips">${STAGES.slice(0, WON).map((x, i) => `<button type="button" class="s5-chip${i <= cur ? ' reached' : ''}${i === cur ? ' current' : ''}" style="${vars(x)}" data-i="${i}">${i + 1}. ${x.key}</button>`).join('')}</div>`;
+}
+function render() {
+  document.getElementById('cur').textContent = STAGES[cur].key;
+  const sc = document.getElementById('s1scroll'); const keep = sc ? sc.scrollLeft : null;
+  document.getElementById('s1').innerHTML = s1();
+  document.getElementById('s2').innerHTML = s2();
+  document.getElementById('s3').innerHTML = s3();
+  document.getElementById('s4').innerHTML = s4();
+  document.getElementById('s5').innerHTML = s5();
+  const sc2 = document.getElementById('s1scroll');
+  if (keep != null) sc2.scrollLeft = keep; else { const c = sc2.querySelector('.current'); if (c) { sc2.style.scrollBehavior = 'auto'; sc2.scrollLeft += c.getBoundingClientRect().left - sc2.getBoundingClientRect().left - sc2.clientWidth / 2 + c.offsetWidth / 2; sc2.style.scrollBehavior = ''; } }
+}
+document.addEventListener('click', (e) => {
+  const sc = e.target.closest('[data-scroll]');
+  if (sc) { document.getElementById('s1scroll').scrollBy({ left: Number(sc.dataset.scroll) * 280, behavior: 'smooth' }); return; }
+  const b = e.target.closest('[data-i]');
+  if (b && !b.disabled) set(Number(b.dataset.i), b.closest('.s1-out,.s5-out') ? 'Outcome' : 'Stage');
+  if (e.target.id === 'reset') { cur = 6; render(); }
+});
+render();
+</script>
+</body>
+</html>

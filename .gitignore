@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+ZET-debug.log
+*.log
+.claude/settings.local.json
+.env
+.env.*

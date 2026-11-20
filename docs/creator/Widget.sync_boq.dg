@@ -1,0 +1,467 @@
+map Widget.sync_boq(string estimate_id)
+{
+	result = Map();
+	try 
+	{
+		estimateId = ifnull(estimate_id,"").toString().trim();
+		if(estimateId.startsWith("{"))
+		{
+			estimateId = ifnull(estimateId.toMap().get("estimate_id"),"").toString().trim();
+		}
+		estimateId = estimateId.replaceAll("[^0-9]","");
+		estimateRec = Estimate[ID == 0];
+		if(estimateId.isNumber())
+		{
+			estimateRec = Estimate[ID == estimateId.toLong()];
+		}
+		if(estimateRec.count() == 0)
+		{
+			result = {"status":"error","code":"INVALID","message":"Estimate not found"};
+		}
+		else
+		{
+			versionRecs = List();
+			if(estimateRec.Deals != null)
+			{
+				for each  dealVersion in Estimate[Deals == estimateRec.Deals] sort by Added_Time
+				{
+					versionRecs.add(dealVersion);
+				}
+			}
+			if(versionRecs.size() == 0)
+			{
+				versionRecs.add(estimateRec);
+			}
+			liveVersionIds = List();
+			allVersionIds = List();
+			approvedIndex = -1;
+			approvedId = "";
+			for each  versionRec1 in versionRecs
+			{
+				versionRec = Estimate[ID == versionRec1];
+				allVersionIds.add(versionRec.ID);
+				versionStatus = "";
+				if(versionRec.Status != null)
+				{
+					versionStatusRec = Status[ID == versionRec.Status];
+					if(versionStatusRec.count() > 0)
+					{
+						versionStatus = ifnull(versionStatusRec.Status_Name,"").toLowerCase();
+					}
+				}
+				if(!versionStatus.contains("declin") && !versionStatus.contains("reject"))
+				{
+					if(approvedIndex < 0 && (versionStatus.contains("approv") || versionStatus.contains("accept")))
+					{
+						approvedIndex = liveVersionIds.size();
+						approvedId = versionRec.ID.toString();
+					}
+					liveVersionIds.add(versionRec.ID);
+				}
+			}
+			latestIndex = liveVersionIds.size() - 1;
+			controlIndex = latestIndex;
+			if(approvedIndex >= 0)
+			{
+				controlIndex = approvedIndex;
+			}
+			controlKey = controlIndex.toString();
+			groupMap = Map();
+			groupOrder = List();
+			versionIndex = 0;
+			for each  liveVersionId in liveVersionIds
+			{
+				for each  costLine in Costing_Lineitem[Cost_Analysis == liveVersionId] sort by Added_Time
+				{
+					modelText = ifnull(costLine.Model,"").trim();
+					unitKey = ifnull(costLine.Unit_of_Measurement,"").toString();
+					if(costLine.SKU != null)
+					{
+						groupKey = "SKU|" + costLine.SKU.toString() + "|" + unitKey;
+					}
+					else if(modelText != "")
+					{
+						groupKey = "MODEL|" + ifnull(costLine.Vendor,"").toString() + "|" + ifnull(costLine.Category,"").toString() + "|" + ifnull(costLine.Brand,"").toString() + "|" + modelText.toLowerCase() + "|" + unitKey;
+					}
+					else
+					{
+						groupKey = "DESC|" + ifnull(costLine.Vendor,"").toString() + "|" + ifnull(costLine.Category,"").toString() + "|" + ifnull(costLine.Item_Description,"").trim().toLowerCase() + "|" + unitKey;
+					}
+					if(!groupMap.containKey(groupKey))
+					{
+						productWarranty = "";
+						if(costLine.SKU != null)
+						{
+							warrantyYears = ifnull(costLine.SKU.Warranty,0).toLong();
+							if(warrantyYears == 1)
+							{
+								productWarranty = "1 Year";
+							}
+							else if(warrantyYears > 1)
+							{
+								productWarranty = warrantyYears + " Years";
+							}
+						}
+						groupMap.put(groupKey,{"category":costLine.Category,"type":costLine.Type_field,"vendor":costLine.Vendor,"brand":costLine.Brand,"sku":costLine.SKU,"uom":costLine.Unit_of_Measurement,"model":modelText,"description":ifnull(costLine.Item_Description,""),"warranty":productWarranty,"qtyByVersion":Map(),"extByVersion":Map(),"packagesByVersion":Map(),"lines":List(),"approvedLines":List(),"versions":List()});
+						groupOrder.add(groupKey);
+					}
+					groupData = groupMap.get(groupKey);
+					versionKey = versionIndex.toString();
+					lineQuantity = ifnull(costLine.Quantity,0.0).toDecimal();
+					qtyByVersion = groupData.get("qtyByVersion");
+					versionQuantity = lineQuantity;
+					if(qtyByVersion.containKey(versionKey))
+					{
+						versionQuantity = versionQuantity + qtyByVersion.get(versionKey).toDecimal();
+					}
+					qtyByVersion.put(versionKey,versionQuantity);
+					groupData.put("qtyByVersion",qtyByVersion);
+					extByVersion = groupData.get("extByVersion");
+					extForVersion = Map();
+					if(extByVersion.containKey(versionKey))
+					{
+						extForVersion = extByVersion.get(versionKey);
+					}
+					extKey = ifnull(costLine.Extended_Warranty,0).toLong().toString();
+					extQuantity = lineQuantity;
+					if(extForVersion.containKey(extKey))
+					{
+						extQuantity = extQuantity + extForVersion.get(extKey).toDecimal();
+					}
+					extForVersion.put(extKey,extQuantity);
+					extByVersion.put(versionKey,extForVersion);
+					groupData.put("extByVersion",extByVersion);
+					packagesByVersion = groupData.get("packagesByVersion");
+					packageList = List();
+					if(packagesByVersion.containKey(versionKey))
+					{
+						packageList = packagesByVersion.get(versionKey);
+					}
+					packageName = ifnull(costLine.Work_Package,"").trim();
+					if(packageName != "" && !packageList.contains(packageName))
+					{
+						packageList.add(packageName);
+					}
+					packagesByVersion.put(versionKey,packageList);
+					groupData.put("packagesByVersion",packagesByVersion);
+					lineIds = groupData.get("lines");
+					lineIds.add(costLine.ID);
+					groupData.put("lines",lineIds);
+					if(versionIndex == approvedIndex)
+					{
+						approvedLineIds = groupData.get("approvedLines");
+						approvedLineIds.add(costLine.ID);
+						groupData.put("approvedLines",approvedLineIds);
+					}
+					groupVersions = groupData.get("versions");
+					if(!groupVersions.contains(liveVersionId))
+					{
+						groupVersions.add(liveVersionId);
+					}
+					groupData.put("versions",groupVersions);
+					if(ifnull(groupData.get("description"),"").trim() == "" && ifnull(costLine.Item_Description,"").trim() != "")
+					{
+						groupData.put("description",costLine.Item_Description);
+					}
+					groupMap.put(groupKey,groupData);
+				}
+				versionIndex = versionIndex + 1;
+			}
+			for each  groupKey in groupOrder
+			{
+				groupData = groupMap.get(groupKey);
+				qtyByVersion = groupData.get("qtyByVersion");
+				inControl = false;
+				if(qtyByVersion.containKey(controlKey))
+				{
+					inControl = true;
+				}
+				groupData.put("inControl",inControl);
+				if(inControl)
+				{
+					boqState = "draft";
+					if(approvedIndex >= 0)
+					{
+						boqState = "pending";
+					}
+					extByVersion = groupData.get("extByVersion");
+					extForVersion = extByVersion.get(controlKey);
+					extText = "";
+					extKeys = extForVersion.keys();
+					if(extKeys.size() == 1)
+					{
+						onlyYears = extKeys.get(0).toLong();
+						if(onlyYears == 1)
+						{
+							extText = "1 Year";
+						}
+						else if(onlyYears > 1)
+						{
+							extText = onlyYears + " Years";
+						}
+					}
+					else
+					{
+						extParts = List();
+						for each  extKey in extKeys
+						{
+							extYears = extKey.toLong();
+							extLabel = "None";
+							if(extYears == 1)
+							{
+								extLabel = "1 Year";
+							}
+							else if(extYears > 1)
+							{
+								extLabel = extYears + " Years";
+							}
+							extQty = extForVersion.get(extKey).toDecimal();
+							extQtyText = extQty.toString();
+							if(extQty == extQty.round(0))
+							{
+								extQtyText = extQty.toLong().toString();
+							}
+							extParts.add(extLabel + " × " + extQtyText);
+						}
+						extText = extParts.toString(", ");
+					}
+					packagesByVersion = groupData.get("packagesByVersion");
+					controlPackages = packagesByVersion.get(controlKey);
+					groupData.put("quantity",qtyByVersion.get(controlKey).toDecimal());
+					groupData.put("extended",extText);
+					groupData.put("packages",controlPackages.toString(", "));
+					groupData.put("state",boqState);
+				}
+				groupMap.put(groupKey,groupData);
+			}
+			pendingStatusId = "";
+			draftStatusId = "";
+			for each  statusRec in Status[ID != 0]
+			{
+				statusKey = ifnull(statusRec.Status_Name,"").trim().toLowerCase().replaceAll("[^a-z]","");
+				if(statusKey == "orderpending" && pendingStatusId == "")
+				{
+					pendingStatusId = statusRec.ID.toString();
+				}
+				if(statusKey == "draft" && draftStatusId == "")
+				{
+					draftStatusId = statusRec.ID.toString();
+				}
+			}
+			missingStatuses = List();
+			if(pendingStatusId == "")
+			{
+				missingStatuses.add("Order Pending");
+			}
+			if(draftStatusId == "")
+			{
+				missingStatuses.add("Draft");
+			}
+			boqByKey = Map();
+			boqByLine = Map();
+			seenBoqIds = List();
+			removeIds = List();
+			keepIds = List();
+			purchasedKeys = List();
+			boqRecs = List();
+			for each  versionId in allVersionIds
+			{
+				for each  boqRec in BOQ[Estimate == versionId]
+				{
+					boqRecs.add(boqRec.ID);
+				}
+				for each  boqRec in BOQ[Estimate1 == versionId]
+				{
+					boqRecs.add(boqRec.ID);
+				}
+			}
+			for each  boqRecId in boqRecs
+			{
+				for each  boqRec in BOQ[ID == boqRecId]
+				{
+					if(!seenBoqIds.contains(boqRec.ID))
+					{
+						seenBoqIds.add(boqRec.ID);
+						boqModel = ifnull(boqRec.Model,"").trim();
+						boqUnitKey = ifnull(boqRec.UOM,"").toString();
+						if(boqRec.SKU != null)
+						{
+							boqKey = "SKU|" + boqRec.SKU.toString() + "|" + boqUnitKey;
+						}
+						else if(boqModel != "")
+						{
+							boqKey = "MODEL|" + ifnull(boqRec.Vendors,"").toString() + "|" + ifnull(boqRec.Category,"").toString() + "|" + ifnull(boqRec.Brand,"").toString() + "|" + boqModel.toLowerCase() + "|" + boqUnitKey;
+						}
+						else
+						{
+							boqKey = "DESC|" + ifnull(boqRec.Vendors,"").toString() + "|" + ifnull(boqRec.Category,"").toString() + "|" + ifnull(boqRec.Description,"").trim().toLowerCase() + "|" + boqUnitKey;
+						}
+						hasPurchase = false;
+						if(ifnull(boqRec.PO,"").trim() != "" || boqRec.PO_Date != null)
+						{
+							hasPurchase = true;
+						}
+						keyInControl = false;
+						if(groupMap.containKey(boqKey))
+						{
+							boqGroup = groupMap.get(boqKey);
+							if(boqGroup.get("inControl") == true)
+							{
+								keyInControl = true;
+							}
+						}
+						if(keyInControl && !boqByKey.containKey(boqKey))
+						{
+							boqByKey.put(boqKey,boqRec.ID);
+							if(hasPurchase)
+							{
+								purchasedKeys.add(boqKey);
+							}
+						}
+						else if(keyInControl && hasPurchase && !purchasedKeys.contains(boqKey))
+						{
+							removeIds.add(boqByKey.get(boqKey));
+							boqByKey.put(boqKey,boqRec.ID);
+							purchasedKeys.add(boqKey);
+						}
+						else if(hasPurchase)
+						{
+							keepIds.add(boqRec.ID);
+						}
+						else
+						{
+							removeIds.add(boqRec.ID);
+						}
+						for each  boqLineId in ifnull(boqRec.Costing_Lineitem,List())
+						{
+							boqByLine.put(boqLineId.toString(),boqRec.ID);
+						}
+					}
+				}
+			}
+			for each  groupKey in groupOrder
+			{
+				groupData = groupMap.get(groupKey);
+				if(!boqByKey.containKey(groupKey) && groupData.get("inControl") == true)
+				{
+					for each  groupLineId in groupData.get("lines")
+					{
+						matchedId = boqByLine.get(groupLineId.toString());
+						if(!boqByKey.containKey(groupKey) && matchedId != null && removeIds.contains(matchedId))
+						{
+							boqByKey.put(groupKey,matchedId);
+							removeIds.removeElement(matchedId);
+						}
+					}
+				}
+			}
+			for each  removeId in removeIds
+			{
+				delete from BOQ[ID == removeId];
+			}
+			createdCount = 0;
+			updatedCount = 0;
+			lockedCount = 0;
+			for each  groupKey in groupOrder
+			{
+				groupData = groupMap.get(groupKey);
+				if(groupData.get("inControl") == true)
+				{
+					boqStatusId = "";
+					if(groupData.get("state") == "pending")
+					{
+						boqStatusId = pendingStatusId;
+					}
+					else
+					{
+						boqStatusId = draftStatusId;
+					}
+					if(boqByKey.containKey(groupKey))
+					{
+						boqRec = BOQ[ID == boqByKey.get(groupKey)];
+						inProcurement = false;
+						if(ifnull(boqRec.PO,"").trim() != "" || boqRec.PO_Date != null)
+						{
+							inProcurement = true;
+						}
+						boqRec.Estimate=groupData.get("versions");
+						boqRec.Costing_Lineitem=groupData.get("lines");
+						boqRec.Project_Reference=estimateRec.Project_Reference;
+						boqRec.Country=estimateRec.Country;
+						approvedLineIds = groupData.get("approvedLines");
+						if(approvedIndex >= 0 && approvedLineIds.size() > 0)
+						{
+							boqRec.Estimate1=approvedId.toLong();
+							boqRec.Accepted_Costing_Lineitem=approvedLineIds;
+						}
+						if(inProcurement)
+						{
+							lockedCount = lockedCount + 1;
+						}
+						else
+						{
+							boqRec.Quantity=groupData.get("quantity");
+							boqRec.Work_Package=groupData.get("packages");
+							boqRec.Description=groupData.get("description");
+							boqRec.Warranty=groupData.get("warranty");
+							boqRec.Extendend_Warranty=groupData.get("extended");
+							boqRec.Category=groupData.get("category");
+							boqRec.Type_form=groupData.get("type");
+							boqRec.Vendors=groupData.get("vendor");
+							boqRec.Brand=groupData.get("brand");
+							boqRec.SKU=groupData.get("sku");
+							boqRec.Model=groupData.get("model");
+							boqRec.UOM=groupData.get("uom");
+							if(boqStatusId != "")
+							{
+								boqRec.Status=boqStatusId.toLong();
+							}
+						}
+						updatedCount = updatedCount + 1;
+					}
+					else
+					{
+						newBoqId = insert into BOQ
+						[
+							Added_User=zoho.loginuser
+							Estimate=groupData.get("versions")
+							Costing_Lineitem=groupData.get("lines")
+							Work_Package=groupData.get("packages")
+							Project_Reference=estimateRec.Project_Reference
+							Country=estimateRec.Country
+							Vendors=groupData.get("vendor")
+							Category=groupData.get("category")
+							Type_form=groupData.get("type")
+							Brand=groupData.get("brand")
+							SKU=groupData.get("sku")
+							Model=groupData.get("model")
+							Description=groupData.get("description")
+							UOM=groupData.get("uom")
+							Quantity=groupData.get("quantity")
+							Warranty=groupData.get("warranty")
+							Extendend_Warranty=groupData.get("extended")
+						];
+						newBoq = BOQ[ID == newBoqId];
+						if(boqStatusId != "")
+						{
+							newBoq.Status=boqStatusId.toLong();
+						}
+						approvedLineIds = groupData.get("approvedLines");
+						if(approvedIndex >= 0 && approvedLineIds.size() > 0)
+						{
+							newBoq.Estimate1=approvedId.toLong();
+							newBoq.Accepted_Costing_Lineitem=approvedLineIds;
+						}
+						createdCount = createdCount + 1;
+					}
+				}
+			}
+			result = {"status":"success","estimate_id":estimateRec.ID.toString(),"versions":liveVersionIds.size(),"approved_estimate_id":approvedId,"created":createdCount,"updated":updatedCount,"deleted":removeIds.size(),"in_procurement":lockedCount + keepIds.size(),"missing_statuses":missingStatuses};
+		}
+	}
+	catch (error)
+	{
+		result = {"status":"error","code":"EXCEPTION","message":error.toString()};
+	}
+	return result;
+}

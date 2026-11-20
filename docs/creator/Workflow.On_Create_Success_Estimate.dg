@@ -1,0 +1,50 @@
+if(input.Quote_No.isEmpty() == true)
+{
+	input.Quote_No = thisapp.Creator.AutoGenerateNo("Estimate");
+}
+if(input.Status == null)
+{
+	input.Status = Status[Index_field == 1].ID;
+}
+if(input.Country == null && input.Country_Name.isEmpty() == false)
+{
+	if(input.Country_Name.containsIgnoreCase("Saudi"))
+	{
+		input.Country = Country[Country_Code == "SAR"].ID;
+	}
+	else
+	{
+		input.Country = Country[Country_Code == "UAE"].ID;
+	}
+	input.Currency = Currency[Country == input.Country].ID;
+}
+if(Payment_Milestone[Estimate == input.ID].count() == 0)
+{
+	milestoneNo = 0;
+	for each  milestonePercentage in {40,20,20,20}
+	{
+		milestoneNo = milestoneNo + 1;
+		insert into Payment_Milestone
+		[
+			Added_User=zoho.loginuser
+			Estimate=input.ID
+			MILESTONES="Milestone " + milestoneNo
+			Percentage=milestonePercentage
+		]
+	}
+}
+Estimate_versions = Estimate[Deals == input.Deals] sort by Added_Time asc;
+version = 0;
+for each  estimateindex in Estimate_versions
+{
+	version = version + 1;
+	estimateindex.Version_No=version;
+	estimateindex.Version="V." + estimateindex.Version_No;
+	estimateindex.Versions=Estimate[Deals == input.Deals && ID != estimateindex.ID].ID.getAll().toList();
+}
+estimateRec = Estimate[Deals == input.Deals && Latest_version == true && ID != input.ID];
+if(estimateRec.count() > 0)
+{
+	estimateRec.Latest_version=false;
+}
+input.Latest_version = true;

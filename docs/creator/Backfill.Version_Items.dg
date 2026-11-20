@@ -1,0 +1,17 @@
+void Backfill.Version_Items()
+{
+	doneDeals = List();
+	for each  estRec in Estimate[ID != 0] sort by Added_Time
+	{
+		dealKey = ifnull(estRec.Deals,"").toString();
+		if(dealKey == "")
+		{
+			thisapp.Estimate.UpdateVersionItems(estRec.ID);
+		}
+		else if(!doneDeals.contains(dealKey))
+		{
+			doneDeals.add(dealKey);
+			thisapp.Estimate.UpdateVersionItems(estRec.ID);
+		}
+	}
+}

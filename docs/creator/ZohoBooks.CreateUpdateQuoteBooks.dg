@@ -1,0 +1,234 @@
+void ZohoBooks.CreateUpdateQuoteBooks(int quo_id)
+{
+	est_map = Map();
+	try
+	{
+		quodata = Estimate[ID == quo_id];
+		countryRec = Country[ID == quodata.Country];
+		is_uae = false;
+		if(countryRec.Country_Code == "UAE")
+		{
+			is_uae = true;
+		}
+		if(is_uae)
+		{
+			est_map.put("customer_id",Customers[ID == quodata.Customer_Name].UAE_ZB_ID);
+		}
+		else
+		{
+			est_map.put("customer_id",Customers[ID == quodata.Customer_Name].SAR_ZB_ID);
+		}
+		est_map.put("date",if(quodata.Date_field == null,zoho.currentdate.toString("yyyy-MM-dd"),quodata.Date_field.toString("yyyy-MM-dd")));
+		est_map.put("expiry_date",if(quodata.Expiry_Date == null,zoho.currentdate.toString("yyyy-MM-dd"),quodata.Expiry_Date.toString("yyyy-MM-dd")));
+		est_map.put("reference_number",quodata.Project_Reference);
+		if(is_uae)
+		{
+			cust_map = Map();
+			cust_map.put("cf_deal",quodata.Deals);
+			cust_lst = List();
+			cust_lst.add(cust_map);
+			est_map.put("custom_fields",cust_lst);
+		}
+		est_map.put("terms",quodata.Terms_and_Conditions);
+		est_map.put("notes",quodata.Combined_Notes);
+		tax_id = "";
+		if(is_uae)
+		{
+			tax_rec = Taxes[UAE_ZB_ID != "" && Rate == 5];
+			if(tax_rec.count() > 0)
+			{
+				tax_id = tax_rec.UAE_ZB_ID;
+			}
+		}
+		else
+		{
+			tax_rec = Taxes[SAR_ZB_ID != "" && Rate == 15];
+			if(tax_rec.count() > 0)
+			{
+				tax_id = tax_rec.SAR_ZB_ID;
+			}
+		}
+		books_line_ids = List();
+		if(ifnull(quodata.Books_Quote_ID,"") != "")
+		{
+			current_est = invokeurl
+			[
+				url :"https://www.zohoapis.com/books/v3/estimates/" + quodata.Books_Quote_ID + "?organization_id=" + countryRec.Books_Org_ID
+				type :GET
+				connection:"zbooks1"
+			];
+			current_code = current_est.get("code");
+			if(current_code.toString() == "0")
+			{
+				current_books_est = current_est.get("estimate");
+				current_lines = current_books_est.get("line_items");
+				for each  books_line in current_lines
+				{
+					current_line_id = books_line.get("line_item_id");
+					books_line_ids.add(current_line_id.toString());
+				}
+			}
+		}
+		line_lst = List();
+		order_to_line = Map();
+		sent_id_to_line = Map();
+		order_no = 0;
+		for each  lineindex in Costing_Lineitem[Cost_Analysis == quodata.ID] sort by ID
+		{
+			order_no = order_no + 1;
+			order_to_line.put(order_no.toString(),lineindex.ID);
+			line_map = Map();
+			itemRec = Product[ID == lineindex.SKU];
+			old_line_id = ifnull(lineindex.Estimate_Line_ID,"").toString();
+			if(old_line_id != "" && books_line_ids.contains(old_line_id) && !sent_id_to_line.containKey(old_line_id))
+			{
+				line_map.put("line_item_id",old_line_id);
+				sent_id_to_line.put(old_line_id,lineindex.ID);
+			}
+			line_map.put("item_order",order_no);
+			line_map.put("header_name",lineindex.Work_Package);
+			line_name = "";
+			line_description = "";
+			if(itemRec.count() > 0)
+			{
+				if(is_uae && ifnull(itemRec.UAE_ZB_ID,"") != "")
+				{
+					line_map.put("item_id",itemRec.UAE_ZB_ID);
+				}
+				else if(!is_uae && ifnull(itemRec.SAR_ZB_ID,"") != "")
+				{
+					line_map.put("item_id",itemRec.SAR_ZB_ID);
+				}
+				line_name = ifnull(itemRec.Item_Name,"");
+				line_description = ifnull(itemRec.Item_Description,"");
+			}
+			if(line_description == "")
+			{
+				line_description = ifnull(lineindex.Item_Description,"");
+			}
+			if(line_name == "")
+			{
+				line_name = ifnull(lineindex.Model,"");
+			}
+			if(line_name == "")
+			{
+				line_name = line_description;
+				if(line_name.length() > 100)
+				{
+					line_name = line_name.subString(0,100);
+				}
+			}
+			if(line_name == "")
+			{
+				line_name = "Item";
+			}
+			line_map.put("name",line_name);
+			line_map.put("description",line_description);
+			if(tax_id != "")
+			{
+				line_map.put("tax_id",tax_id);
+			}
+			line_map.put("quantity",lineindex.Quantity);
+			line_map.put("rate",lineindex.Unit_Price);
+			line_lst.add(line_map);
+		}
+		est_map.put("line_items",line_lst);
+		info est_map;
+		if(ifnull(quodata.Books_Quote_ID,"") == "")
+		{
+			response = invokeurl
+			[
+				url :"https://www.zohoapis.com/books/v3/estimates?organization_id=" + countryRec.Books_Org_ID
+				type :POST
+				parameters:est_map.toString()
+				connection:"zbooks1"
+			];
+		}
+		else
+		{
+			response = invokeurl
+			[
+				url :"https://www.zohoapis.com/books/v3/estimates/" + quodata.Books_Quote_ID + "?organization_id=" + countryRec.Books_Org_ID
+				type :PUT
+				parameters:est_map.toString()
+				connection:"zbooks1"
+			];
+		}
+		info response;
+		response_code = response.get("code");
+		if(response_code.toString() == "0")
+		{
+			books_est = response.get("estimate");
+			books_est_no = books_est.get("estimate_number");
+			books_est_id = books_est.get("estimate_id");
+			books_lines = books_est.get("line_items");
+			est_lst = List();
+			if(quodata.Versions != null)
+			{
+				est_lst.addAll(quodata.Versions);
+			}
+			est_lst.add(quodata.ID);
+			for each  estimateindex in Estimate[ID in est_lst]
+			{
+				estimateindex.Quote_No_Books=books_est_no;
+				estimateindex.Books_Quote_ID=books_est_id.toString();
+			}
+			used_lines = List();
+			idx = 0;
+			for each  itemIndex in books_lines
+			{
+				idx = idx + 1;
+				books_line_id = itemIndex.get("line_item_id");
+				new_line_id = books_line_id.toString();
+				creator_line_id = sent_id_to_line.get(new_line_id);
+				if(creator_line_id == null)
+				{
+					books_order = itemIndex.get("item_order");
+					order_key = idx.toString();
+					if(books_order != null)
+					{
+						order_key = books_order.toString();
+					}
+					creator_line_id = order_to_line.get(order_key);
+				}
+				if(creator_line_id != null && used_lines.contains(creator_line_id))
+				{
+					creator_line_id = null;
+				}
+				if(creator_line_id == null)
+				{
+					creator_line_id = order_to_line.get(idx.toString());
+					if(creator_line_id != null && used_lines.contains(creator_line_id))
+					{
+						creator_line_id = null;
+					}
+				}
+				if(creator_line_id != null)
+				{
+					used_lines.add(creator_line_id);
+					lineitemRec = Costing_Lineitem[ID == creator_line_id];
+					if(lineitemRec.count() > 0)
+					{
+						lineitemRec.Estimate_Line_ID=new_line_id;
+						if(lineitemRec.Version_Item != null)
+						{
+							for each  costIndex in Costing_Lineitem[ID in lineitemRec.Version_Item]
+							{
+								costIndex.Estimate_Line_ID=new_line_id;
+							}
+						}
+					}
+				}
+			}
+			thisapp.ZohoBooks.UpdateStsEstimate(quodata.ID);
+		}
+		else
+		{
+			thisapp.Creator.log_addition(zoho.loginuser,"CreateUpdateQuoteBooks",est_map.toString(),response.toString(),quodata.ID.toString(),"https://creator.zoho.com/appbuilder/2point0concepts/point0concepts/customFunction/ZohoBooks.CreateUpdateQuoteBooks/edit");
+		}
+	}
+	catch (e)
+	{
+		thisapp.Creator.log_addition(zoho.loginuser,"CreateUpdateQuoteBooks",est_map.toString(),"Error:" + e.toString(),quo_id.toString(),"https://creator.zoho.com/appbuilder/2point0concepts/point0concepts/customFunction/ZohoBooks.CreateUpdateQuoteBooks/edit");
+	}
+}

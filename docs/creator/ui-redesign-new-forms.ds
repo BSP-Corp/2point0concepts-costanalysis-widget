@@ -1,0 +1,1705 @@
+/* ============================================================================
+ * Cost Analysis widget · ops-app-ux redesign · NEW forms and reports (IDE / .ds syntax)
+ * Paste each form inside   forms { ... }   and each list inside   reports { ... }   of the app's DS,
+ * in this order (lookups need their target form first). Added fields on existing forms are at the end.
+ * Not included (still in development): Document templates, Claude chat / tender import, Cable Schedule.
+ * ========================================================================== */
+
+	forms
+	{
+		form Work_Package_Scope
+		{
+			displayname = "Work Package Scope"
+			success message = "Work Package Scope saved"
+			Section
+			(
+				type = section
+	 			row = 1
+	 			column = 0   
+				width = medium
+			)
+			Cost_Analysis
+			(
+				type = picklist	
+				displayname = "Cost Analysis"
+				values  = Estimate.ID
+    			displayformat = [Quote_No]
+				sortorder = ascending
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Work_Package
+			(
+    			type = text
+				displayname = "Work Package"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Work_Package_Code
+			(
+    			type = text
+				displayname = "Work Package Code"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Room
+			(
+    			type = text
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Discipline
+			(
+				type = radiobuttons
+				maxchar = 100
+				values = {"AV","Digital Signage"}
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Type_of_Space
+			(
+				type = picklist
+				displayname = "Type of Space"
+				maxchar = 100
+				values = {"Boardroom","Meeting room","Huddle space","Training room","Auditorium","Control room","Multipurpose hall","Reception / lobby","Banking hall","Retail floor","Food & beverage","Corridor / wayfinding","Outdoor"}
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Location
+			(
+    			type = text
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Functionality
+			(
+    			type = textarea
+				height = 100px
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Scope_Status
+			(
+				type = picklist
+				displayname = "Scope Status"
+				maxchar = 100
+				values = {"Not started","Draft","Confirmed"}
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Confirmed_By
+			(
+    			type = text
+				displayname = "Confirmed By"
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Confirmed_On
+			(
+    			type = date
+				displayname = "Confirmed On"
+				alloweddays = 0,1,2,3,4,5,6
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Sort_Order
+			(
+				type = number
+				displayname = "Sort Order"
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+				actions
+			{
+				on add
+				{
+					submit
+					(
+   						type = submit
+   						displayname = "Submit"
+					)
+				}
+				on edit
+				{
+					update
+					(
+   						type = submit
+   						displayname = "Update"
+					)
+					cancel
+					(
+   						type = cancel
+   						displayname = "Cancel"
+					)
+				}
+			}
+		}
+		form WP_Scope_Item
+		{
+			displayname = "WP Scope Item"
+			success message = "WP Scope Item saved"
+			Section
+			(
+				type = section
+	 			row = 1
+	 			column = 0   
+				width = medium
+			)
+			Scope
+			(
+				type = picklist	
+				values  = Work_Package_Scope.ID
+    			displayformat = [Work_Package_Code]
+				sortorder = ascending
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Section_field
+			(
+				type = picklist
+				displayname = "Section"
+				maxchar = 100
+				values = {"Included","Excluded","Acceptance criteria"}
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Item_Text
+			(
+    			type = textarea
+				displayname = "Item Text"
+				height = 100px
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Is_Suggestion
+			(
+    			type = checkbox
+				displayname = "Is Suggestion"
+				initial value = false
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Sort_Order
+			(
+				type = number
+				displayname = "Sort Order"
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+				actions
+			{
+				on add
+				{
+					submit
+					(
+   						type = submit
+   						displayname = "Submit"
+					)
+				}
+				on edit
+				{
+					update
+					(
+   						type = submit
+   						displayname = "Update"
+					)
+					cancel
+					(
+   						type = cancel
+   						displayname = "Cancel"
+					)
+				}
+			}
+		}
+		form WP_Document
+		{
+			displayname = "WP Document"
+			success message = "WP Document saved"
+			Section
+			(
+				type = section
+	 			row = 1
+	 			column = 0   
+				width = medium
+			)
+			Scope
+			(
+				type = picklist	
+				values  = Work_Package_Scope.ID
+    			displayformat = [Work_Package_Code]
+				sortorder = ascending
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			File
+			(
+    			type = upload file
+				browse = local_drive
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			File_Name
+			(
+    			type = text
+				displayname = "File Name"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			File_Extension
+			(
+    			type = text
+				displayname = "File Extension"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			File_Size
+			(
+    			type = text
+				displayname = "File Size"
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Is_Image
+			(
+    			type = checkbox
+				displayname = "Is Image"
+				initial value = false
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Caption
+			(
+    			type = text
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Show_In_SOW
+			(
+    			type = checkbox
+				displayname = "Show In SOW"
+				initial value = false
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+				actions
+			{
+				on add
+				{
+					submit
+					(
+   						type = submit
+   						displayname = "Submit"
+					)
+				}
+				on edit
+				{
+					update
+					(
+   						type = submit
+   						displayname = "Update"
+					)
+					cancel
+					(
+   						type = cancel
+   						displayname = "Cancel"
+					)
+				}
+			}
+		}
+		form Vehicle_Rate
+		{
+			displayname = "Vehicle Rate"
+			success message = "Vehicle Rate saved"
+			Section
+			(
+				type = section
+	 			row = 1
+	 			column = 0   
+				width = medium
+			)
+			Vehicle
+			(
+    			type = text
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Capacity_CBM
+			(
+				type = decimal
+				displayname = "Capacity CBM"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Rate_Per_Trip
+			(
+				type = AED
+				displayname = "Rate Per Trip"
+				format = commadotwestern
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Is_Crew
+			(
+    			type = checkbox
+				displayname = "Is Crew Vehicle"
+				initial value = false
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Is_Active
+			(
+    			type = checkbox
+				displayname = "Is Active"
+				initial value = false
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+				actions
+			{
+				on add
+				{
+					submit
+					(
+   						type = submit
+   						displayname = "Submit"
+					)
+				}
+				on edit
+				{
+					update
+					(
+   						type = submit
+   						displayname = "Update"
+					)
+					cancel
+					(
+   						type = cancel
+   						displayname = "Cancel"
+					)
+				}
+			}
+		}
+		form HS_Code
+		{
+			displayname = "HS Code"
+			success message = "HS Code saved"
+			Section
+			(
+				type = section
+	 			row = 1
+	 			column = 0   
+				width = medium
+			)
+			Code
+			(
+    			type = text
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Description
+			(
+    			type = text
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+				actions
+			{
+				on add
+				{
+					submit
+					(
+   						type = submit
+   						displayname = "Submit"
+					)
+				}
+				on edit
+				{
+					update
+					(
+   						type = submit
+   						displayname = "Update"
+					)
+					cancel
+					(
+   						type = cancel
+   						displayname = "Cancel"
+					)
+				}
+			}
+		}
+		form Shipment
+		{
+			displayname = "Shipment"
+			success message = "Shipment saved"
+			Section
+			(
+				type = section
+	 			row = 1
+	 			column = 0   
+				width = medium
+			)
+			Cost_Analysis
+			(
+				type = picklist	
+				displayname = "Cost Analysis"
+				values  = Estimate.ID
+    			displayformat = [Quote_No]
+				sortorder = ascending
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Shipment_Ref
+			(
+    			type = text
+				displayname = "Shipment Ref"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Mode
+			(
+				type = picklist
+				maxchar = 100
+				values = {"Air","Sea","Courier","Road (GCC)"}
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Origin
+			(
+    			type = text
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Incoterm
+			(
+				type = picklist
+				maxchar = 100
+				values = {"EXW","FOB","CIF","DAP","DDP"}
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Weight_kg
+			(
+				type = decimal
+				displayname = "Weight (kg)"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			CBM
+			(
+				type = decimal
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Goods_Value
+			(
+				type = AED
+				displayname = "Goods Value"
+				format = commadotwestern
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Freight
+			(
+				type = AED
+				format = commadotwestern
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Duty_Percent
+			(
+				type = decimal
+				displayname = "Duty %"
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Duty_Amount
+			(
+				type = AED
+				displayname = "Duty Amount"
+				format = commadotwestern
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Clearance
+			(
+				type = AED
+				format = commadotwestern
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Insurance_Amount
+			(
+				type = AED
+				displayname = "Insurance Amount"
+				format = commadotwestern
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Total
+			(
+				type = AED
+				format = commadotwestern
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			ETA
+			(
+    			type = text
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Status
+			(
+				type = picklist
+				maxchar = 100
+				values = {"Draft","Quoted","Booked","Delivered"}
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Awarded_Forwarder
+			(
+				type = picklist	
+				displayname = "Awarded Forwarder"
+				values  = Vendors.ID
+    			displayformat = [Vendor_Name]
+				sortorder = ascending
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Notes
+			(
+    			type = textarea
+				height = 100px
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+				actions
+			{
+				on add
+				{
+					submit
+					(
+   						type = submit
+   						displayname = "Submit"
+					)
+				}
+				on edit
+				{
+					update
+					(
+   						type = submit
+   						displayname = "Update"
+					)
+					cancel
+					(
+   						type = cancel
+   						displayname = "Cancel"
+					)
+				}
+			}
+		}
+		form Shipment_Item
+		{
+			displayname = "Shipment Item"
+			success message = "Shipment Item saved"
+			Section
+			(
+				type = section
+	 			row = 1
+	 			column = 0   
+				width = medium
+			)
+			Shipment
+			(
+				type = picklist	
+				values  = Shipment.ID
+    			displayformat = [Shipment_Ref]
+				sortorder = ascending
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Costing_Line
+			(
+				type = picklist	
+				displayname = "Costing Line"
+				values  = Costing_Lineitem.ID
+    			displayformat = [Costing_Item_No]
+				sortorder = ascending
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Work_Package
+			(
+    			type = text
+				displayname = "Work Package"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Item_Name
+			(
+    			type = text
+				displayname = "Item Name"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			SKU
+			(
+    			type = text
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			HS_Code
+			(
+				type = picklist	
+				displayname = "HS Code"
+				values  = HS_Code.ID
+    			displayformat = [Code]
+				sortorder = ascending
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Quantity
+			(
+				type = decimal
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Weight_kg
+			(
+				type = decimal
+				displayname = "Weight (kg)"
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			CBM
+			(
+				type = decimal
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Value_field
+			(
+				type = AED
+				displayname = "Value"
+				format = commadotwestern
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Include_In_RFQ
+			(
+    			type = checkbox
+				displayname = "Include In RFQ"
+				initial value = false
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+				actions
+			{
+				on add
+				{
+					submit
+					(
+   						type = submit
+   						displayname = "Submit"
+					)
+				}
+				on edit
+				{
+					update
+					(
+   						type = submit
+   						displayname = "Update"
+					)
+					cancel
+					(
+   						type = cancel
+   						displayname = "Cancel"
+					)
+				}
+			}
+		}
+		form Forwarder_RFQ
+		{
+			displayname = "Forwarder RFQ"
+			success message = "Forwarder RFQ saved"
+			Section
+			(
+				type = section
+	 			row = 1
+	 			column = 0   
+				width = medium
+			)
+			Shipment
+			(
+				type = picklist	
+				values  = Shipment.ID
+    			displayformat = [Shipment_Ref]
+				sortorder = ascending
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Cost_Analysis
+			(
+				type = picklist	
+				displayname = "Cost Analysis"
+				values  = Estimate.ID
+    			displayformat = [Quote_No]
+				sortorder = ascending
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			RFQ_Ref
+			(
+    			type = text
+				displayname = "RFQ Ref"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Packages
+			(
+    			type = text
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Pickup_From
+			(
+    			type = textarea
+				displayname = "Pickup From"
+				height = 100px
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Deliver_To
+			(
+    			type = textarea
+				displayname = "Deliver To"
+				height = 100px
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Cargo_Ready
+			(
+    			type = date
+				displayname = "Cargo Ready"
+				alloweddays = 0,1,2,3,4,5,6
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Required_On_Site_By
+			(
+    			type = date
+				displayname = "Required On Site By"
+				alloweddays = 0,1,2,3,4,5,6
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Quotes_Due
+			(
+    			type = date
+				displayname = "Quotes Due"
+				alloweddays = 0,1,2,3,4,5,6
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Services
+			(
+				type = list	
+				values = {"Pickup","Export clearance","UAE customs clearance","Door delivery","Cargo insurance","Dangerous goods"}
+				height = 60px
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Gross_Weight_kg
+			(
+				type = decimal
+				displayname = "Gross Weight (kg)"
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			CBM
+			(
+				type = decimal
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Declared_Value
+			(
+				type = AED
+				displayname = "Declared Value"
+				format = commadotwestern
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Cc_Email
+			(
+    			type = email
+				displayname = "Cc"
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Email_Subject
+			(
+    			type = text
+				displayname = "Email Subject"
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Email_Body
+			(
+    			type = textarea
+				displayname = "Email Body"
+				height = 100px
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Status
+			(
+				type = picklist
+				maxchar = 100
+				values = {"Draft","Sent","Awarded"}
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Sent_On
+			(
+    			type = date
+				displayname = "Sent On"
+				alloweddays = 0,1,2,3,4,5,6
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+				actions
+			{
+				on add
+				{
+					submit
+					(
+   						type = submit
+   						displayname = "Submit"
+					)
+				}
+				on edit
+				{
+					update
+					(
+   						type = submit
+   						displayname = "Update"
+					)
+					cancel
+					(
+   						type = cancel
+   						displayname = "Cancel"
+					)
+				}
+			}
+		}
+		form Forwarder_Quote
+		{
+			displayname = "Forwarder Quote"
+			success message = "Forwarder Quote saved"
+			Section
+			(
+				type = section
+	 			row = 1
+	 			column = 0   
+				width = medium
+			)
+			RFQ
+			(
+				type = picklist	
+				values  = Forwarder_RFQ.ID
+    			displayformat = [RFQ_Ref]
+				sortorder = ascending
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Forwarder
+			(
+				type = picklist	
+				values  = Vendors.ID
+    			displayformat = [Vendor_Name]
+				sortorder = ascending
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Link_Code
+			(
+    			type = text
+				displayname = "Link Code"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Quote_Link
+			(
+    			type = url
+				displayname = "Quote Link"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Status
+			(
+				type = picklist
+				maxchar = 100
+				values = {"Not sent","Link sent","Opened","Submitted","Awarded"}
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Freight
+			(
+				type = AED
+				format = commadotwestern
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Clearance
+			(
+				type = AED
+				format = commadotwestern
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Delivery
+			(
+				type = AED
+				format = commadotwestern
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Surcharges
+			(
+				type = AED
+				format = commadotwestern
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Total
+			(
+				type = AED
+				format = commadotwestern
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Transit_Time
+			(
+    			type = text
+				displayname = "Transit Time"
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Valid_Until
+			(
+    			type = date
+				displayname = "Valid Until"
+				alloweddays = 0,1,2,3,4,5,6
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Notes
+			(
+    			type = textarea
+				height = 100px
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Quote_PDF
+			(
+    			type = upload file
+				displayname = "Quote PDF"
+				browse = local_drive
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Submitted_On
+			(
+    			type = date
+				displayname = "Submitted On"
+				alloweddays = 0,1,2,3,4,5,6
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+				actions
+			{
+				on add
+				{
+					submit
+					(
+   						type = submit
+   						displayname = "Submit"
+					)
+				}
+				on edit
+				{
+					update
+					(
+   						type = submit
+   						displayname = "Update"
+					)
+					cancel
+					(
+   						type = cancel
+   						displayname = "Cancel"
+					)
+				}
+			}
+		}
+		form Local_Transport_Trip
+		{
+			displayname = "Local Transport Trip"
+			success message = "Local Transport Trip saved"
+			Section
+			(
+				type = section
+	 			row = 1
+	 			column = 0   
+				width = medium
+			)
+			Cost_Analysis
+			(
+				type = picklist	
+				displayname = "Cost Analysis"
+				values  = Estimate.ID
+    			displayformat = [Quote_No]
+				sortorder = ascending
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Movement
+			(
+				type = picklist
+				maxchar = 100
+				values = {"Site delivery","Port / airport collection","Crew transport","Waste & packaging return"}
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			From_field
+			(
+    			type = text
+				displayname = "From"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			To_field
+			(
+    			type = text
+				displayname = "To"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Vehicle
+			(
+				type = picklist	
+				values  = Vehicle_Rate.ID
+    			displayformat = [Vehicle]
+				sortorder = ascending
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Load_CBM
+			(
+				type = decimal
+				displayname = "Load CBM"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Days
+			(
+				type = number
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Trips_Per_Day
+			(
+				type = number
+				displayname = "Trips Per Day"
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Trips
+			(
+				type = number
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Rate_Per_Trip
+			(
+				type = AED
+				displayname = "Rate Per Trip"
+				format = commadotwestern
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Total
+			(
+				type = AED
+				format = commadotwestern
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+				actions
+			{
+				on add
+				{
+					submit
+					(
+   						type = submit
+   						displayname = "Submit"
+					)
+				}
+				on edit
+				{
+					update
+					(
+   						type = submit
+   						displayname = "Update"
+					)
+					cancel
+					(
+   						type = cancel
+   						displayname = "Cancel"
+					)
+				}
+			}
+		}
+		form Logistics_Allocation
+		{
+			displayname = "Logistics Allocation"
+			success message = "Logistics Allocation saved"
+			Section
+			(
+				type = section
+	 			row = 1
+	 			column = 0   
+				width = medium
+			)
+			Cost_Analysis
+			(
+				type = picklist	
+				displayname = "Cost Analysis"
+				values  = Estimate.ID
+    			displayformat = [Quote_No]
+				sortorder = ascending
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Shipment
+			(
+				type = picklist	
+				values  = Shipment.ID
+    			displayformat = [Shipment_Ref]
+				sortorder = ascending
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Local_Transport_Trip
+			(
+				type = picklist	
+				displayname = "Local Transport Trip"
+				values  = Local_Transport_Trip.ID
+    			displayformat = [Movement]
+				sortorder = ascending
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Work_Package
+			(
+    			type = text
+				displayname = "Work Package"
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Percent
+			(
+				type = decimal
+				displayname = "Percent"
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Amount
+			(
+				type = AED
+				format = commadotwestern
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+				actions
+			{
+				on add
+				{
+					submit
+					(
+   						type = submit
+   						displayname = "Submit"
+					)
+				}
+				on edit
+				{
+					update
+					(
+   						type = submit
+   						displayname = "Update"
+					)
+					cancel
+					(
+   						type = cancel
+   						displayname = "Cancel"
+					)
+				}
+			}
+		}
+		form SOW_Attachment
+		{
+			displayname = "SOW Attachment"
+			success message = "SOW Attachment saved"
+			Section
+			(
+				type = section
+	 			row = 1
+	 			column = 0   
+				width = medium
+			)
+			Cost_Analysis
+			(
+				type = picklist	
+				displayname = "Cost Analysis"
+				values  = Estimate.ID
+    			displayformat = [Quote_No]
+				sortorder = ascending
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			File
+			(
+    			type = upload file
+				browse = local_drive
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			File_Name
+			(
+    			type = text
+				displayname = "File Name"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			File_Extension
+			(
+    			type = text
+				displayname = "File Extension"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Category
+			(
+				type = picklist
+				maxchar = 100
+				values = {"Specification","Drawing","Schematic","Datasheet","Cable schedule","Other"}
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Pages
+			(
+				type = number
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Source
+			(
+    			type = text
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Include_In_SOW
+			(
+    			type = checkbox
+				displayname = "Include In SOW"
+				initial value = false
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+			Sort_Order
+			(
+				type = number
+				displayname = "Sort Order"
+	 			row = 1
+	 			column = 2   
+				width = medium
+			)
+				actions
+			{
+				on add
+				{
+					submit
+					(
+   						type = submit
+   						displayname = "Submit"
+					)
+				}
+				on edit
+				{
+					update
+					(
+   						type = submit
+   						displayname = "Update"
+					)
+					cancel
+					(
+   						type = cancel
+   						displayname = "Cancel"
+					)
+				}
+			}
+		}
+	}
+	reports
+	{
+		list All_Work_Package_Scopes
+		{
+			displayName = "All Work Package Scopes"
+			show all rows from Work_Package_Scope    
+			(
+				Cost_Analysis
+				Work_Package_Code
+				Work_Package
+				Room
+				Discipline
+				Type_of_Space
+				Scope_Status
+			)
+		}
+		list All_WP_Scope_Items
+		{
+			displayName = "All WP Scope Items"
+			show all rows from WP_Scope_Item    
+			(
+				Scope
+				Section_field
+				Item_Text
+				Is_Suggestion
+				Sort_Order
+			)
+		}
+		list All_WP_Documents
+		{
+			displayName = "All WP Documents"
+			show all rows from WP_Document    
+			(
+				Scope
+				File_Name
+				File_Extension
+				File_Size
+				Caption
+			)
+		}
+		list All_Vehicle_Rates
+		{
+			displayName = "All Vehicle Rates"
+			show all rows from Vehicle_Rate    
+			(
+				Vehicle
+				Capacity_CBM
+				Rate_Per_Trip
+				Is_Crew
+				Is_Active
+			)
+		}
+		list All_HS_Codes
+		{
+			displayName = "All HS Codes"
+			show all rows from HS_Code    
+			(
+				Code
+				Description
+			)
+		}
+		list All_Shipments
+		{
+			displayName = "All Shipments"
+			show all rows from Shipment    
+			(
+				Cost_Analysis
+				Shipment_Ref
+				Mode
+				Origin
+				Incoterm
+				Total
+				Status
+			)
+		}
+		list All_Shipment_Items
+		{
+			displayName = "All Shipment Items"
+			show all rows from Shipment_Item    
+			(
+				Shipment
+				Costing_Line
+				Item_Name
+				SKU
+				Quantity
+				Value_field
+			)
+		}
+		list All_Forwarder_RFQs
+		{
+			displayName = "All Forwarder RFQs"
+			show all rows from Forwarder_RFQ    
+			(
+				RFQ_Ref
+				Shipment
+				Quotes_Due
+				Status
+			)
+		}
+		list All_Forwarder_Quotes
+		{
+			displayName = "All Forwarder Quotes"
+			show all rows from Forwarder_Quote    
+			(
+				RFQ
+				Forwarder
+				Status
+				Total
+				Transit_Time
+				Valid_Until
+			)
+		}
+		list All_Local_Transport_Trips
+		{
+			displayName = "All Local Transport Trips"
+			show all rows from Local_Transport_Trip    
+			(
+				Cost_Analysis
+				Movement
+				From_field
+				To_field
+				Vehicle
+				Trips
+				Total
+			)
+		}
+		list All_Logistics_Allocations
+		{
+			displayName = "All Logistics Allocations"
+			show all rows from Logistics_Allocation    
+			(
+				Cost_Analysis
+				Shipment
+				Local_Transport_Trip
+				Work_Package
+				Percent
+				Amount
+			)
+		}
+		list All_SOW_Attachments
+		{
+			displayName = "All SOW Attachments"
+			show all rows from SOW_Attachment    
+			(
+				Cost_Analysis
+				File_Name
+				Category
+				Pages
+				Include_In_SOW
+				Sort_Order
+			)
+		}
+	}
+
+/* ---- New fields on EXISTING forms (add in the form builder, or paste inside the form block) ---- */
+
+	/* Estimate · Proposals "Technical Proposal" upload / download */
+			Technical_Proposal
+			(
+    			type = upload file
+				displayname = "Technical Proposal"
+				browse = local_drive
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+
+	/* Costing_Lineitem · Work Packages column "Ships Via" */
+			Ships_Via
+			(
+				type = picklist
+				displayname = "Ships Via"
+				maxchar = 100
+				values = {"Air · SH-01","Sea","Courier · SH-02","Local supplier delivers","Ex-stock (warehouse)","N/A · Service"}
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+
+	/* Vendors · freight forwarders for Forwarder quotes */
+			Is_Forwarder
+			(
+    			type = checkbox
+				displayname = "Is Freight Forwarder"
+				initial value = false
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Forwarder_Short_Code
+			(
+    			type = text
+				displayname = "Forwarder Short Code"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			Quote_Email
+			(
+    			type = email
+				displayname = "Quote Email"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+
+	/* Product · weight and volume for shipments (Logistics) */
+			Weight_kg
+			(
+				type = decimal
+				displayname = "Weight (kg)"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			CBM
+			(
+				type = decimal
+				displayname = "CBM"
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)
+			HS_Code
+			(
+				type = picklist	
+				displayname = "HS Code"
+				values  = HS_Code.ID
+    			displayformat = [Code]
+				sortorder = ascending
+	 			row = 1
+	 			column = 1   
+				width = medium
+			)

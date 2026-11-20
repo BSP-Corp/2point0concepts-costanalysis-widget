@@ -1,0 +1,21 @@
+void Bulk_Update.Default_Milestones()
+{
+	for each  estimateRec in Estimate[ID != 0]
+	{
+		if(Payment_Milestone[Estimate == estimateRec.ID].count() == 0)
+		{
+			milestoneNo = 0;
+			for each  milestonePercentage in {40,20,20,20}
+			{
+				milestoneNo = milestoneNo + 1;
+				insert into Payment_Milestone
+				[
+					Added_User=zoho.loginuser
+					Estimate=estimateRec.ID
+					MILESTONES="Milestone " + milestoneNo
+					Percentage=milestonePercentage
+				]
+			}
+		}
+	}
+}

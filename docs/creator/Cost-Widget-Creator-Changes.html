@@ -1,0 +1,80 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Cost Analysis Widget – Creator changes</title>
+<style>
+@page{size:A4;margin:18mm 16mm}
+body{font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;font-size:11pt;color:#1f2328;line-height:1.45}
+h1{font-size:21pt;margin:0 0 4px}.sub{color:#57606a;margin:0 0 18px}
+h2{background:#1f4e79;color:#fff;font-size:13.5pt;padding:7px 12px;border-radius:4px;margin:22px 0 10px;page-break-after:avoid}
+ol{margin:0 0 10px;padding-left:22px}li{margin:3px 0}
+code{font-family:Menlo,Consolas,monospace;font-size:9.5pt;background:#f3f4f6;padding:1px 4px;border-radius:3px}
+.note{background:#fff8e1;border-left:4px solid #e0a100;padding:8px 12px;margin:10px 0}
+.stop{background:#fdecea;border-left:4px solid #d1242f;padding:8px 12px;margin:10px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0 12px;font-size:10pt;page-break-inside:avoid}
+th{background:#eef2f7;text-align:left;padding:6px 8px;border:1px solid #d0d7de}td{padding:6px 8px;border:1px solid #d0d7de;vertical-align:top}
+</style></head><body>
+<h1>Cost Analysis Widget – Creator changes</h1>
+<p class="sub">Do the steps in this order. App: <b>2Point0concepts</b>. Keep environment = development.</p>
+
+<div class="stop"><b>Ignore the earlier file "Activity-Stream-Change-Guide.pdf".</b> Do not delete fields or set a 500-row limit from that file. The Activity Stream is done only by the Project Widget v1.17.0 document (Step 1 below).</div>
+
+<h2>Step 1 – Activity_Stream: use the Project Widget v1.17.0 document</h2>
+<ol>
+<li>Open <code>Project-Creator_Changes_v1.17.0.pdf</code>.</li>
+<li>Do its <b>Step 1</b> (replace the <code>Activity_data</code> subform) and <b>Step 2</b> (delete old fields).</li>
+<li>If you already did them, skip this step.</li>
+</ol>
+<div class="note">The Cost widget does not need any other Activity_Stream field. One record per project (Record_ID = LOG) with one subform row per change, plus the search in the Activity tab, comes from that document.</div>
+
+<h2>Step 2 – Give the widget users read/write access to the reports</h2>
+<ol>
+<li>Creator → Settings → <b>Users and Permissions</b> → open the profile the widget users have.</li>
+<li>For each report below, tick the permissions shown → Save.</li>
+</ol>
+<table>
+<tr><th>#</th><th>Report</th><th>Permission</th><th>Used by</th></tr>
+<tr><td>1</td><td><code>Estimate_Report</code></td><td>View</td><td>Header dropdown (switch cost analysis)</td></tr>
+<tr><td>2</td><td><code>All_Work_Package_Scopes</code></td><td>View, Add, Edit</td><td>Scope of Work (each work package)</td></tr>
+<tr><td>3</td><td><code>WP_Scope_Item_Report</code></td><td>View, Add, Delete</td><td>Included / Excluded / Acceptance items</td></tr>
+<tr><td>4</td><td><code>All_Shipments</code></td><td>View, Add, Edit, Delete</td><td>Logistics → Shipments</td></tr>
+<tr><td>5</td><td><code>All_Local_Transport_Trips</code></td><td>View, Add, Edit, Delete</td><td>Logistics → Local transport</td></tr>
+<tr><td>6</td><td><code>All_Logistics_Allocations</code></td><td>View, Add, Delete</td><td>Logistics → Allocate</td></tr>
+<tr><td>7</td><td><code>All_Vehicle_Rates</code></td><td>View</td><td>Vehicle list in Local transport</td></tr>
+</table>
+<div class="note">Admins already have access. Do this step only for non-admin users.</div>
+
+<h2>Step 3 – Add vehicle rates (one time)</h2>
+<ol>
+<li>Open form <code>Vehicle_Rate</code>.</li>
+<li>Add one record per vehicle: <b>Vehicle</b>, <b>Capacity_CBM</b>, <b>Rate_Per_Trip</b>, <b>Is_Crew</b>.</li>
+</ol>
+<div class="note">Without these records the Vehicle dropdown in Logistics is empty.</div>
+
+<h2>Step 4 – Upload the widget</h2>
+<ol>
+<li>Creator → Settings → <b>Widgets</b> → Cost Analysis widget → <b>Edit</b>.</li>
+<li>Upload <code>dist/cost-analysis-widget.zip</code> → Save.</li>
+<li>Reload the page (Cmd + Shift + R).</li>
+</ol>
+
+<h2>Step 5 – Test</h2>
+<table>
+<tr><th>#</th><th>Check</th><th>Expected result</th></tr>
+<tr><td>1</td><td>Top right of the header</td><td>Your name is shown only once (deal owner on the left). No second name on the right.</td></tr>
+<tr><td>2</td><td>Header dropdowns (deal name and version)</td><td>Light, rounded pills. No dark border.</td></tr>
+<tr><td>3</td><td>Click the deal-name dropdown → pick another cost analysis</td><td>Values change in place. The page does <b>not</b> reload. Tab and currency stay.</td></tr>
+<tr><td>4</td><td>Same, with unsaved edits</td><td>It asks before switching.</td></tr>
+<tr><td>5</td><td>Version dropdown → pick another version</td><td>Values of that version show.</td></tr>
+<tr><td>6</td><td>Work Packages → Scope of Work on a package → fill → Save draft → Confirm scope</td><td>A record in All_Work_Package_Scopes; status Confirmed with your name and date.</td></tr>
+<tr><td>7</td><td>Logistics → + Add shipment, enter Goods value, Freight, Duty %</td><td>Duty and Total calculate. Record saved in All_Shipments.</td></tr>
+<tr><td>8</td><td>Logistics → Allocate</td><td>Split per work package saved in All_Logistics_Allocations.</td></tr>
+<tr><td>9</td><td>Master SOW → Export PDF / Export Word</td><td>A PDF and a .doc file download with the same sections as the preview.</td></tr>
+</table>
+
+<h2>If something fails</h2>
+<table>
+<tr><th>What you see</th><th>Fix</th></tr>
+<tr><td>Header dropdown list is empty</td><td>Step 2, row 1 (Estimate_Report access).</td></tr>
+<tr><td>Scope or Logistics shows a red error</td><td>Step 2, rows 2–7.</td></tr>
+<tr><td>Vehicle dropdown empty</td><td>Step 3.</td></tr>
+<tr><td>Old look still showing</td><td>Step 4, reload with Cmd + Shift + R.</td></tr>
+</table>
+</body></html>

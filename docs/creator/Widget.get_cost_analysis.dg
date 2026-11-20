@@ -1,0 +1,444 @@
+map Widget.get_cost_analysis(string quo_data)
+{
+	response = Map();
+	try
+	{
+		inputData = Map();
+		if(quo_data != null && quo_data.trim() != "")
+		{
+			inputData = quo_data.trim().toMap();
+		}
+		estimateId = "";
+		for each  idKey in {"ID","version_id","estimate_id","quo_id"}
+		{
+			if(estimateId == "" && inputData.get(idKey) != null)
+			{
+				estimateId = inputData.get(idKey).toString().trim();
+			}
+		}
+		if(estimateId == "" || !estimateId.isNumber())
+		{
+			response = {"status":"error","code":"INVALID","message":"Estimate ID is required"};
+		}
+		else
+		{
+			estimate = Estimate[ID == estimateId.toLong()];
+			if(estimate.count() == 0)
+			{
+				response = {"status":"error","code":"NOT_FOUND","message":"Estimate not found"};
+			}
+			else
+			{
+				userName = zoho.loginuser;
+				userEmail = zoho.loginuserid;
+				userRec = Users[Email == userEmail];
+				if(userRec.count() > 0)
+				{
+					if(ifnull(userRec.Name,"") != "")
+					{
+						userName = userRec.Name;
+					}
+				}
+				countryName = ifnull(estimate.Country_Name,"");
+				countryCode = "";
+				if(estimate.Country != null)
+				{
+					countryRec = Country[ID == estimate.Country];
+					if(countryRec.count() > 0)
+					{
+						countryCode = ifnull(countryRec.Country_Code,"").trim().toUpperCase();
+						if(ifnull(countryRec.Country_Name,"") != "")
+						{
+							countryName = countryRec.Country_Name;
+						}
+					}
+				}
+				baseCurrency = "AED";
+				entity = "UAE";
+				if(countryCode == "SAR" || countryCode == "SA" || countryCode == "KSA" || countryName.toLowerCase().contains("saudi"))
+				{
+					baseCurrency = "SAR";
+					entity = "SAUDI";
+				}
+				usdRates = {"USD":1.0,"AED":3.6725,"SAR":3.75,"BHD":0.376,"OMR":0.3845,"QAR":3.64,"KWD":0.307};
+				fxMissing = List();
+				isDealOwner = false;
+				ownerName = ifnull(estimate.Deal_Owner,"").trim().toLowerCase();
+				if(ownerName != "" && (ownerName == userName.trim().toLowerCase() || ownerName == zoho.loginuser.trim().toLowerCase() || ownerName == userEmail.trim().toLowerCase()))
+				{
+					isDealOwner = true;
+				}
+				if(zoho.loginuser == zoho.adminuser || userEmail.equalsIgnoreCase(zoho.adminuserid))
+				{
+					isDealOwner = true;
+				}
+				userMap = {"name":userName,"email":userEmail};
+				projectCountryId = "";
+				if(estimate.Deals != null)
+				{
+					dealVersionIds = Estimate[Deals == estimate.Deals].ID.getAll();
+					for each  dealProject in Project[Accepted_Estimate in dealVersionIds] sort by Added_Time desc
+					{
+						if(projectCountryId == "")
+						{
+							for each  projectCountry in dealProject.Country
+							{
+								if(projectCountryId == "")
+								{
+									projectCountryId = projectCountry.toString();
+								}
+							}
+						}
+					}
+				}
+				if(projectCountryId == "")
+				{
+					projectCountryId = ifnull(estimate.Country,"").toString();
+				}
+				if(projectCountryId == "" && countryName != "")
+				{
+					nameCountry = Country[Country_Name == countryName];
+					if(nameCountry.count() > 0)
+					{
+						projectCountryId = nameCountry.ID.toString();
+					}
+				}
+				contextMap = {"user":userMap,"entity":entity,"entityName":countryName.toUpperCase(),"currency":baseCurrency,"isDealOwner":isDealOwner,"countryId":projectCountryId,"currencyId":ifnull(estimate.Currency,"").toString()};
+				countryTaxRate = 0.0;
+				countryTaxName = "";
+				if(estimate.Country != null)
+				{
+					countryTaxFound = false;
+					for each  taxRec in Taxes[Rate > 0] sort by Rate desc
+					{
+						if(!countryTaxFound)
+						{
+							if(taxRec.Country.contains(estimate.Country))
+							{
+								countryTaxRate = ifnull(taxRec.Rate,0.0).toDecimal();
+								countryTaxName = ifnull(taxRec.Tax_Name,"");
+								countryTaxFound = true;
+							}
+						}
+					}
+				}
+				contextMap.put("tax",{"rate":countryTaxRate,"name":countryTaxName});
+				dealRef = estimate.ID.toString();
+				if(ifnull(estimate.Quote_No,"") != "")
+				{
+					dealRef = estimate.Quote_No;
+				}
+				crmDealId = "";
+				if(estimate.Deals != null)
+				{
+					crmDealId = estimate.Deals.toString().trim();
+				}
+				dealMap = {"id":dealRef,"crmDealId":crmDealId,"title":ifnull(estimate.Project_Reference,""),"owner":ifnull(estimate.Deal_Owner,""),"accountName":"","site":ifnull(estimate.Project_Reference,""),"stage":ifnull(estimate.Deal_Stage,"")};
+				if(crmDealId != "" && crmDealId.isNumber())
+				{
+					try
+					{
+						crmDeal = zoho.crm.getRecordById("Deals",crmDealId.toLong(),Map(),"crm");
+						if(crmDeal != null && crmDeal.get("id") != null)
+						{
+							if(ifnull(crmDeal.get("Deal_Name"),"") != "")
+							{
+								dealMap.put("title",crmDeal.get("Deal_Name"));
+							}
+							if(crmDeal.get("Account_Name") != null)
+							{
+								dealMap.put("accountName",ifnull(crmDeal.get("Account_Name").get("name"),""));
+							}
+							if(crmDeal.get("Owner") != null)
+							{
+								crmOwnerEmail = ifnull(crmDeal.get("Owner").get("email"),"").trim();
+								crmOwnerName = ifnull(crmDeal.get("Owner").get("name"),"").trim();
+								if((crmOwnerEmail != "" && crmOwnerEmail.equalsIgnoreCase(userEmail)) || (crmOwnerName != "" && crmOwnerName.equalsIgnoreCase(userName)))
+								{
+									contextMap.put("isDealOwner",true);
+								}
+							}
+							if(dealMap.get("owner") == "" && crmDeal.get("Owner") != null)
+							{
+								dealMap.put("owner",ifnull(crmDeal.get("Owner").get("name"),""));
+							}
+							if(dealMap.get("stage") == "")
+							{
+								dealMap.put("stage",ifnull(crmDeal.get("Stage"),""));
+							}
+						}
+					}
+					catch (crmError)
+					{
+						info "CRM read failed: " + crmError;
+					}
+				}
+				categoryList = List();
+				categoryOrder = List();
+				for each  categoryRec in Category[ID != 0] sort by Added_Time asc
+				{
+					if(ifnull(categoryRec.Category_Name,"") != "")
+					{
+						categoryList.add({"id":categoryRec.ID.toString(),"name":categoryRec.Category_Name});
+						categoryOrder.add(categoryRec.Category_Name);
+					}
+				}
+				versionIds = List();
+				versionIds.add(estimate.ID);
+				if(estimate.Deals != null)
+				{
+					for each  dealEstimate in Estimate[Deals == estimate.Deals]
+					{
+						if(!versionIds.contains(dealEstimate.ID))
+						{
+							versionIds.add(dealEstimate.ID);
+						}
+					}
+				}
+				else if(estimate.Versions != null)
+				{
+					for each  linkedId in estimate.Versions
+					{
+						if(!versionIds.contains(linkedId))
+						{
+							versionIds.add(linkedId);
+						}
+					}
+				}
+				versionList = List();
+				quoteList = List();
+				versionPosition = versionIds.size() + 1;
+				for each  versionRec in Estimate[ID in versionIds] sort by Added_Time desc
+				{
+					versionPosition = versionPosition - 1;
+					versionNo = versionPosition;
+					versionDigits = ifnull(versionRec.Version,"").toString().replaceAll("[^0-9]","");
+					if(versionRec.Version_No != null)
+					{
+						versionNo = versionRec.Version_No;
+					}
+					else if(versionDigits != "")
+					{
+						versionNo = versionDigits.toLong();
+					}
+					versionText = ifnull(versionRec.Version,"").toString().trim();
+					if(versionText == "")
+					{
+						versionText = "V." + versionNo;
+					}
+					versionLabel = versionText;
+					if(ifnull(versionRec.Quote_No,"") != "")
+					{
+						versionLabel = versionRec.Quote_No + " - " + versionText;
+					}
+					statusName = "";
+					if(versionRec.Status != null)
+					{
+						statusRec = Status[ID == versionRec.Status];
+						if(statusRec.count() > 0)
+						{
+							statusName = ifnull(statusRec.Status_Name,"");
+						}
+					}
+					costByCategory = Map();
+					priceByCategory = Map();
+					idByCategory = Map();
+					for each  summaryRow in Estimate_Summary[Estimate == versionRec.ID]
+					{
+						categoryName = "Uncategorised";
+						if(summaryRow.Description != null)
+						{
+							if(ifnull(summaryRow.Description.Category_Name,"") != "")
+							{
+								categoryName = summaryRow.Description.Category_Name;
+								idByCategory.put(categoryName,summaryRow.Description.toString());
+							}
+						}
+						costByCategory.put(categoryName,ifnull(costByCategory.get(categoryName),0.0) + ifnull(summaryRow.Total_Cost,0.0));
+						priceByCategory.put(categoryName,ifnull(priceByCategory.get(categoryName),0.0) + ifnull(summaryRow.Total_price,0.0));
+					}
+					if(costByCategory.isEmpty())
+					{
+						for each  costLine in Costing_Lineitem[Cost_Analysis == versionRec.ID]
+						{
+							lineCurrency = baseCurrency;
+							if(costLine.Currency != null)
+							{
+								if(ifnull(costLine.Currency.Currency_Code,"") != "")
+								{
+									lineCurrency = costLine.Currency.Currency_Code.trim().toUpperCase();
+								}
+							}
+							fxFactor = 1.0;
+							if(lineCurrency != baseCurrency)
+							{
+								if(usdRates.containKey(lineCurrency))
+								{
+									fxFactor = usdRates.get(baseCurrency).toDecimal() / usdRates.get(lineCurrency).toDecimal();
+								}
+								else if(!fxMissing.contains(lineCurrency))
+								{
+									fxMissing.add(lineCurrency);
+								}
+							}
+							categoryName = "Uncategorised";
+							if(costLine.Category != null)
+							{
+								if(ifnull(costLine.Category.Category_Name,"") != "")
+								{
+									categoryName = costLine.Category.Category_Name;
+									idByCategory.put(categoryName,costLine.Category.toString());
+								}
+							}
+							costByCategory.put(categoryName,ifnull(costByCategory.get(categoryName),0.0) + ifnull(costLine.Total_Cost,0.0) * fxFactor);
+							priceByCategory.put(categoryName,ifnull(priceByCategory.get(categoryName),0.0) + ifnull(costLine.Total_Price,0.0) * fxFactor);
+						}
+					}
+					orderedCategories = List();
+					for each  categoryName in categoryOrder
+					{
+						if(costByCategory.containKey(categoryName))
+						{
+							orderedCategories.add(categoryName);
+						}
+					}
+					for each  categoryName in costByCategory.keys()
+					{
+						if(!orderedCategories.contains(categoryName))
+						{
+							orderedCategories.add(categoryName);
+						}
+					}
+					categoryRows = List();
+					priceTotal = 0.0;
+					for each  categoryName in orderedCategories
+					{
+						categoryPrice = priceByCategory.get(categoryName).toDecimal();
+						categoryRows.add({"category":categoryName,"categoryId":ifnull(idByCategory.get(categoryName),""),"cost":costByCategory.get(categoryName).toDecimal().round(2),"price":categoryPrice.round(2)});
+						priceTotal = priceTotal + categoryPrice;
+					}
+					createdAt = versionRec.Added_Time.toString("yyyy-MM-dd'T'HH:mm:ss") + "+04:00";
+					isCurrent = versionRec.ID == estimate.ID;
+					isLatest = ifnull(versionRec.Latest_version,false);
+					versionList.add({"id":versionRec.ID.toString(),"version":versionNo,"label":versionLabel,"name":statusName,"isCurrent":isCurrent,"isLatest":isLatest,"createdAt":createdAt,"history":ifnull(versionRec.History_Notes,""),"categoryTotals":categoryRows});
+					if(ifnull(versionRec.Quote_No,"") != "")
+					{
+						quoteTotal = ifnull(versionRec.Total,0.0).toDecimal();
+						if(quoteTotal == 0)
+						{
+							quoteTotal = priceTotal;
+						}
+						statusUpdatedAt = versionRec.Modified_Time.toString("yyyy-MM-dd'T'HH:mm:ss") + "+04:00";
+						expiryDate = "";
+						if(versionRec.Expiry_Date != null)
+						{
+							expiryDate = versionRec.Expiry_Date.toString("yyyy-MM-dd");
+						}
+						projectId = "";
+						quoteStatusLower = statusName.toLowerCase();
+						if(quoteStatusLower.contains("approv") || quoteStatusLower.contains("accept"))
+						{
+							linkedProject = Project[Accepted_Estimate == versionRec.ID];
+							if(linkedProject.count() > 0)
+							{
+								projectId = linkedProject.ID.toString();
+							}
+						}
+						quoteList.add({"id":versionRec.ID.toString(),"quoteNumber":versionRec.Quote_No,"version":versionNo,"versionId":versionRec.ID.toString(),"status":statusName,"createdAt":createdAt,"statusUpdatedAt":statusUpdatedAt,"expiryDate":expiryDate,"total":quoteTotal.round(2),"sentAt":"","fileUrl":"","projectId":projectId});
+					}
+				}
+				quoteStatuses = List();
+				for each  statusRec in Status[Modules.contains("Quotation")] sort by Index_field
+				{
+					if(ifnull(statusRec.Status_Name,"") != "")
+					{
+						quoteStatuses.add(statusRec.Status_Name);
+					}
+				}
+				paymentTerms = List();
+				percentageSum = 0.0;
+				milestoneNo = 0;
+				for each  milestoneRec in Payment_Milestone[Estimate == estimate.ID] sort by Added_Time
+				{
+					milestoneNo = milestoneNo + 1;
+					milestonePercentage = ifnull(milestoneRec.Percentage,0.0).toDecimal();
+					paymentTerms.add({"id":milestoneRec.ID.toString(),"milestone":milestoneNo,"name":ifnull(milestoneRec.MILESTONES,""),"percentage":milestonePercentage.round(2),"amount":ifnull(milestoneRec.AMOUNT,0.0).toDecimal().round(2),"terms":ifnull(milestoneRec.Terms,"")});
+					percentageSum = percentageSum + milestonePercentage;
+				}
+				scopeList = List();
+				scopeList.add({"key":"av","title":"Audio Visual Scope","html":ifnull(estimate.Audio_Visual_Scope,"")});
+				scopeList.add({"key":"software","title":"Software License Scope","html":ifnull(estimate.Software_License_Scope,"")});
+				scopeList.add({"key":"signature","title":"Digital Signature Scope","html":ifnull(estimate.Digital_Signature_Scope,"")});
+				scopeList.add({"key":"maintenance","title":"Maintenance Contract Scope","html":ifnull(estimate.Maintainence_Contract_Scope,"")});
+				scopeList.add({"key":"terms","title":"Terms and Conditions","html":ifnull(estimate.Terms_and_Conditions,"")});
+				hasScope = false;
+				scopeOfWork = "";
+				for each  scopeItem in scopeList
+				{
+					scopeHtml = scopeItem.get("html").toString();
+					scopeText = scopeHtml.replaceAll("<[^>]*>","").replaceAll("&nbsp;"," ").trim();
+					if(scopeItem.get("key") != "terms" && scopeText != "")
+					{
+						hasScope = true;
+						scopeOfWork = scopeOfWork + scopeHtml;
+					}
+				}
+				boqIssues = List();
+				for each  costLine in Costing_Lineitem[Cost_Analysis == estimate.ID]
+				{
+					missingFields = List();
+					if(costLine.Vendor == null)
+					{
+						missingFields.add("Vendor");
+					}
+					if(costLine.Brand == null)
+					{
+						missingFields.add("Brand");
+					}
+					if(ifnull(costLine.Model,"").trim() == "")
+					{
+						missingFields.add("Model");
+					}
+					if(costLine.SKU == null)
+					{
+						missingFields.add("SKU");
+					}
+					if(costLine.Unit_of_Measurement == null)
+					{
+						missingFields.add("Unit of Measurement");
+					}
+					if(missingFields.size() > 0)
+					{
+						lineLabel = ifnull(costLine.Item_Description,"").trim();
+						if(lineLabel == "")
+						{
+							lineLabel = ifnull(costLine.Work_Package,"").trim();
+						}
+						if(lineLabel == "")
+						{
+							lineLabel = "Line";
+						}
+						boqIssues.add({"lineId":costLine.ID.toString(),"label":lineLabel,"missing":missingFields});
+					}
+				}
+				boqReady = boqIssues.size() == 0;
+				milestonesReady = paymentTerms.size() > 0 && percentageSum.round(2) == 100;
+				costingName = ifnull(estimate.Project_Reference,"").trim();
+				if(costingName == "")
+				{
+					costingName = "Cost Analysis";
+				}
+				readinessMap = {"boq":boqReady,"milestones":milestonesReady,"scope":hasScope};
+				fxMap = {"base":baseCurrency,"asOf":"","stale":false,"missing":fxMissing};
+				contextMap.put("fx",fxMap);
+				costingMap = {"id":estimate.ID.toString(),"name":costingName,"currentVersionId":estimate.ID.toString(),"categories":categoryList,"versions":versionList,"readiness":readinessMap,"boqIssues":boqIssues,"paymentTerms":paymentTerms,"scopeOfWork":scopeOfWork,"scopes":scopeList,"quotes":quoteList,"quoteStatuses":quoteStatuses};
+				response = {"status":"success","context":contextMap,"deal":dealMap,"costing":costingMap};
+			}
+		}
+	}
+	catch (error)
+	{
+		response = {"status":"error","code":"EXCEPTION","message":error.toString()};
+	}
+	return response;
+}

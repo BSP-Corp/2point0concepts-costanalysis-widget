@@ -1,0 +1,213 @@
+map Widget.get_work_packages(string quo_data)
+{
+	response = Map();
+	try
+	{
+		inputData = Map();
+		if(quo_data != null && quo_data.trim() != "")
+		{
+			inputData = quo_data.trim().toMap();
+		}
+		estimateId = "";
+		for each  idKey in {"ID","version_id","estimate_id","quo_id"}
+		{
+			if(estimateId == "" && inputData.get(idKey) != null)
+			{
+				estimateId = inputData.get(idKey).toString().trim();
+			}
+		}
+		if(estimateId == "" || !estimateId.isNumber())
+		{
+			response = {"status":"error","code":"INVALID","message":"Estimate ID is required"};
+		}
+		else
+		{
+			estimate = Estimate[ID == estimateId.toLong()];
+			if(estimate.count() == 0)
+			{
+				response = {"status":"error","code":"NOT_FOUND","message":"Estimate not found"};
+			}
+			else
+			{
+				countryName = ifnull(estimate.Country_Name,"");
+				countryCode = "";
+				if(estimate.Country != null)
+				{
+					countryRec = Country[ID == estimate.Country];
+					if(countryRec.count() > 0)
+					{
+						countryCode = ifnull(countryRec.Country_Code,"").trim().toUpperCase();
+						if(ifnull(countryRec.Country_Name,"") != "")
+						{
+							countryName = countryRec.Country_Name;
+						}
+					}
+				}
+				baseCurrency = "AED";
+				if(countryCode == "SAR" || countryCode == "SA" || countryCode == "KSA" || countryName.toLowerCase().contains("saudi"))
+				{
+					baseCurrency = "SAR";
+				}
+				countryTaxRate = 0.0;
+				countryTaxName = "";
+				if(estimate.Country != null)
+				{
+					countryTaxFound = false;
+					for each  taxRec in Taxes[Rate > 0] sort by Rate desc
+					{
+						if(!countryTaxFound)
+						{
+							if(taxRec.Country.contains(estimate.Country))
+							{
+								countryTaxRate = ifnull(taxRec.Rate,0.0).toDecimal();
+								countryTaxName = ifnull(taxRec.Tax_Name,"");
+								countryTaxFound = true;
+							}
+						}
+					}
+				}
+				usdRates = {"USD":1.0,"AED":3.6725,"SAR":3.75,"BHD":0.376,"OMR":0.3845,"QAR":3.64,"KWD":0.307};
+				fxMissing = List();
+				packageIdByName = Map();
+				workPackages = List();
+				lineList = List();
+				for each  costLine in Costing_Lineitem[Cost_Analysis == estimate.ID] sort by Added_Time
+				{
+					packageName = ifnull(costLine.Work_Package,"").trim();
+					if(packageName == "")
+					{
+						packageName = "General";
+					}
+					if(!packageIdByName.containKey(packageName))
+					{
+						packageNo = workPackages.size() + 1;
+						packageCode = "WP" + packageNo;
+						if(packageNo < 10)
+						{
+							packageCode = "WP0" + packageNo;
+						}
+						packageId = estimateId + "_WP_" + packageNo;
+						workPackages.add({"id":packageId,"code":packageCode,"name":packageName});
+						packageIdByName.put(packageName,packageId);
+					}
+					lineCurrency = baseCurrency;
+					if(costLine.Currency != null)
+					{
+						if(ifnull(costLine.Currency.Currency_Code,"") != "")
+						{
+							lineCurrency = costLine.Currency.Currency_Code.trim().toUpperCase();
+						}
+					}
+					fxFactor = 1.0;
+					if(lineCurrency != baseCurrency)
+					{
+						if(usdRates.containKey(lineCurrency))
+						{
+							fxFactor = usdRates.get(baseCurrency).toDecimal() / usdRates.get(lineCurrency).toDecimal();
+						}
+						else if(!fxMissing.contains(lineCurrency))
+						{
+							fxMissing.add(lineCurrency);
+						}
+					}
+					categoryName = "";
+					typeName = "";
+					vendorName = "";
+					brandName = "";
+					skuCode = "";
+					skuName = "";
+					unitName = "";
+					lookupIds = {"category":"","type":"","brand":"","sku":"","vendor":"","uom":"","currency":ifnull(costLine.Currency,"").toString()};
+					productWarranty = 0;
+					if(costLine.Category != null)
+					{
+						categoryName = ifnull(costLine.Category.Category_Name,"");
+						lookupIds.put("category",costLine.Category.toString());
+					}
+					if(costLine.Type_field != null)
+					{
+						typeName = ifnull(costLine.Type_field.Type_Name,"");
+						lookupIds.put("type",costLine.Type_field.toString());
+					}
+					if(costLine.Vendor != null)
+					{
+						vendorName = ifnull(costLine.Vendor.Vendor_Name,"");
+						lookupIds.put("vendor",costLine.Vendor.toString());
+					}
+					if(costLine.Brand != null)
+					{
+						brandName = ifnull(costLine.Brand.Brand_Name,"");
+						lookupIds.put("brand",costLine.Brand.toString());
+					}
+					if(costLine.SKU != null)
+					{
+						skuCode = ifnull(costLine.SKU.SKU,"");
+						skuName = ifnull(costLine.SKU.Item_Name,"");
+						lookupIds.put("sku",costLine.SKU.toString());
+						productWarranty = ifnull(costLine.SKU.Warranty,0);
+					}
+					if(costLine.Unit_of_Measurement != null)
+					{
+						unitName = ifnull(costLine.Unit_of_Measurement.Unit_Name,"");
+						lookupIds.put("uom",costLine.Unit_of_Measurement.toString());
+					}
+					lineTaxRate = countryTaxRate;
+					lineTaxName = countryTaxName;
+					lineTaxSource = "country";
+					if(costLine.Taxes != null)
+					{
+						lineTaxRec = Taxes[ID == costLine.Taxes];
+						if(lineTaxRec.count() > 0)
+						{
+							lineTaxRate = ifnull(lineTaxRec.Rate,0.0).toDecimal();
+							lineTaxName = ifnull(lineTaxRec.Tax_Name,"");
+							lineTaxSource = "line";
+						}
+					}
+					else if(costLine.SKU != null)
+					{
+						productRec = Product[ID == costLine.SKU];
+						if(productRec.count() > 0)
+						{
+							if(productRec.Tax != null)
+							{
+								productTaxRec = Taxes[ID == productRec.Tax];
+								if(productTaxRec.count() > 0)
+								{
+									productTaxApplies = false;
+									if(estimate.Country == null)
+									{
+										productTaxApplies = true;
+									}
+									else if(productTaxRec.Country.isEmpty())
+									{
+										productTaxApplies = true;
+									}
+									else if(productTaxRec.Country.contains(estimate.Country))
+									{
+										productTaxApplies = true;
+									}
+									if(productTaxApplies)
+									{
+										lineTaxRate = ifnull(productTaxRec.Rate,0.0).toDecimal();
+										lineTaxName = ifnull(productTaxRec.Tax_Name,"");
+										lineTaxSource = "product";
+									}
+								}
+							}
+						}
+					}
+					unitCost = (ifnull(costLine.Unit_Cost_AED,0.0).toDecimal() * fxFactor).round(2);
+					unitPrice = (ifnull(costLine.Unit_Price,0.0).toDecimal() * fxFactor).round(2);
+					lineList.add({"id":costLine.ID.toString(),"workPackageId":packageIdByName.get(packageName),"ids":lookupIds,"category":categoryName,"type":typeName,"vendor":vendorName,"brand":brandName,"model":ifnull(costLine.Model,""),"sku":skuCode,"skuName":skuName,"productId":lookupIds.get("sku"),"description":ifnull(costLine.Item_Description,""),"uom":unitName,"warranty":productWarranty,"extendedWarranty":ifnull(costLine.Extended_Warranty,0),"quantity":ifnull(costLine.Quantity,0.0).toDecimal(),"unitCost":unitCost,"markup":ifnull(costLine.Mark_Up,0.0).toDecimal().round(2),"unitPrice":unitPrice,"taxRate":lineTaxRate,"taxName":lineTaxName,"taxSource":lineTaxSource});
+				}
+				response = {"status":"success","versionId":estimateId,"currency":baseCurrency,"fxMissing":fxMissing,"tax":{"rate":countryTaxRate,"name":countryTaxName},"workPackages":workPackages,"lines":lineList};
+			}
+		}
+	}
+	catch (error)
+	{
+		response = {"status":"error","code":"EXCEPTION","message":error.toString()};
+	}
+	return response;
+}

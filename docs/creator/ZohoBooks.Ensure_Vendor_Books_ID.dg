@@ -1,0 +1,68 @@
+string ZohoBooks.Ensure_Vendor_Books_ID(int vendorId, int countryId)
+{
+	errorText = "";
+	requestText = "vendor_id: " + vendorId + ", country_id: " + countryId;
+	try
+	{
+		vendorRec = Vendors[ID == vendorId];
+		countryRec = Country[ID == countryId];
+		if(vendorRec.ID == null || countryRec.ID == null)
+		{
+			errorText = "Vendor or country not found";
+		}
+		else
+		{
+			countryIndex = ifnull(countryRec.Index_field,0);
+			booksId = "";
+			if(countryIndex == 1)
+			{
+				booksId = ifnull(vendorRec.UAE_ZB_ID,"");
+			}
+			else if(countryIndex == 2)
+			{
+				booksId = ifnull(vendorRec.SAR_ZB_ID,"");
+			}
+			if(booksId == "")
+			{
+				orgCountries = List();
+				for each  orgCountry in vendorRec.Vendor_Org_Country
+				{
+					orgCountries.add(orgCountry.ID);
+				}
+				if(!orgCountries.contains(countryId))
+				{
+					orgCountries.add(countryId);
+					vendorRec.Vendor_Org_Country=orgCountries;
+				}
+				thisapp.ZohoBooks.Vendor_Creator_books_Sync(vendorId);
+				vendorRec = Vendors[ID == vendorId];
+				if(countryIndex == 1)
+				{
+					booksId = ifnull(vendorRec.UAE_ZB_ID,"");
+				}
+				else if(countryIndex == 2)
+				{
+					booksId = ifnull(vendorRec.SAR_ZB_ID,"");
+				}
+				if(booksId == "")
+				{
+					errorText = "The vendor could not be created in Zoho Books. Please contact the administrator.";
+				}
+			}
+		}
+	}
+	catch (e)
+	{
+		errorText = "The vendor could not be created in Zoho Books. Please contact the administrator.";
+		Developerlog = insert into Developer_Log
+		[
+			Added_User=zoho.loginuser
+			User=zoho.loginuser
+			Function="Error in Ensure Vendor Books ID"
+			Request=requestText
+			Response=e.toString()
+			Function_URL="https://creator.zoho.com/appbuilder/2point0concepts/point0concepts/customFunction/ZohoBooks.Ensure_Vendor_Books_ID/edit"
+		];
+	}
+	return errorText;
+}
