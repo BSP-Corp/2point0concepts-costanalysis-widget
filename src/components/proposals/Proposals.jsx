@@ -50,6 +50,7 @@ function Proposals({ costing, deal, context, summary, selectedVersionId, onSelec
   };
   const pick = (q, st) => {
     if (!st || st === q.status) return;
+    if (approvedQuote && approvedQuote.id !== q.id) return;   // another version is accepted: its siblings are locked
     const name = vById.get(q.versionId) ? versionNameOf(vById.get(q.versionId)) : 'V' + q.version;
     if (isFinalStatus(st)) setConfirm({ quote: q, action: isApprovedStatus(st) ? 'approve' : 'decline', status: st, name });
     else onChangeQuoteStatus(q, st);
@@ -99,7 +100,8 @@ function Proposals({ costing, deal, context, summary, selectedVersionId, onSelec
                       {statusBusy === q.versionId && <span className="spinner" role="status" aria-label="Updating quote status" />}
                       {approved && q.projectId && onOpenProject && <button type="button" className="ca-mini" onClick={() => onOpenProject(q.projectId)}>View Project</button>}
                       <select className={'ca-status ' + (approved ? 'ok' : declined ? 'bad' : '')} aria-label="Quotation status" value={q.status || ''}
-                        disabled={locked || !!statusBusy || !statuses.length} onChange={(ev) => pick(q, ev.target.value)}>
+                        disabled={locked || otherApproved || !!statusBusy || !statuses.length} onChange={(ev) => pick(q, ev.target.value)}
+                        title={otherApproved ? 'Another version of this deal is accepted: the status of this version cannot be changed' : undefined}>
                         {!q.status && <option value="">No status</option>}
                         {statuses.map((st) => <option key={st} value={st} disabled={otherApproved && isFinalStatus(st)}>{st}</option>)}
                       </select>
