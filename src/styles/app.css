@@ -2131,12 +2131,20 @@ html,body{background:#f6f7fa}
 .app.ca .lg-scroll::-webkit-scrollbar,.app.ca .ca-scroll::-webkit-scrollbar,.app.ca .scroll::-webkit-scrollbar{height:8px}
 .app.ca .lg-scroll::-webkit-scrollbar-thumb,.app.ca .ca-scroll::-webkit-scrollbar-thumb,.app.ca .scroll::-webkit-scrollbar-thumb{background:#c5cbd6;border-radius:8px}
 .app.ca .lg-scroll::-webkit-scrollbar-track,.app.ca .ca-scroll::-webkit-scrollbar-track,.app.ca .scroll::-webkit-scrollbar-track{background:transparent}
-/* Compact grid: keep room for the buttons inside a field (SKU ×, vendor ×, dropdown caret, currency suffix) so text never runs under them */
-.app.ca .lg-c.is-live .sku-input{padding-right:24px!important}
-.app.ca .lg-c.is-live .vendor-input.has-clear{padding-right:42px!important}
-.app.ca .lg-c.is-live .vendor-input{padding-right:22px}
+/* Compact grid: dropdown carets and currency suffix keep their room inside the field */
 .app.ca .lg-c.is-live .lookup-trigger{padding-right:18px!important}
 .app.ca .lg-c.is-live .money-field .cell-input{padding-right:36px!important}
-.app.ca .lg-c.is-live .sku-clear,.app.ca .lg-c.is-live .vendor-clear{width:16px;height:16px;font-size:11px;line-height:16px}
-.app.ca .lg-c.is-live .sku-clear{right:4px}
-.app.ca .lg-c.is-live .sku-input,.app.ca .lg-c.is-live .vendor-input,.app.ca .lg-c.is-live .lookup-text{text-overflow:ellipsis;overflow:hidden}
+.app.ca .lg-c.is-live .lookup-text{text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+/* SKU / Vendor: field and clear (x) are flex siblings — the x sits OUTSIDE the right edge of the box, never over the text */
+.sku-picker,.vendor-picker{display:flex;align-items:center;gap:6px}
+.pick-field{position:relative;flex:1;min-width:0}
+.pick-field .cell-input{width:100%}
+.sku-clear,.vendor-clear{position:static!important;transform:none!important;flex-shrink:0;width:18px;height:18px;border:0;border-radius:50%;
+  display:inline-flex;align-items:center;justify-content:center;padding:0;font-size:12px;line-height:1;cursor:pointer}
+.sku-clear{background:#fee2e2;color:#dc2626}
+.sku-clear:hover,.vendor-clear:hover{background:#dc2626;color:#fff}
+.sku-input{padding-right:8px!important}
+.vendor-input{padding-right:22px!important}
+.app.ca .lg-c.is-live .sku-input,.app.ca .lg-c.is-live .vendor-input{white-space:nowrap;overflow:hidden}
+.app.ca .lg-c.is-live .sku-input{padding-right:6px!important}
+.app.ca .lg-c.is-live .sku-clear,.app.ca .lg-c.is-live .vendor-clear{width:16px;height:16px;font-size:11px}

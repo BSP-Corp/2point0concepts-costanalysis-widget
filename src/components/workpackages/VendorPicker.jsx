@@ -75,14 +75,17 @@ function VendorPicker({ value, onPick, onClear, disabled }) {
 
   return (
     <div className="vendor-picker" ref={box}>
-      <AutoText ref={input} className={'cell-input vendor-input' + (value ? ' has-clear' : ' is-empty')} disabled={disabled}
-        value={open ? query : value || ''} placeholder={value && !open ? '' : 'Search vendor'}
-        aria-label="Vendor" role="combobox" aria-expanded={open} aria-autocomplete="list"
-        onFocus={openList} onClick={openList} onChange={(e) => { setQuery(e.target.value); setOpen(true); }} onKeyDown={onKey} />
+      {/* the field (with its caret) and the × are flex siblings: the × sits beside the box, never on top of the text */}
+      <div className="pick-field">
+        <AutoText ref={input} className={'cell-input vendor-input' + (value ? '' : ' is-empty')} disabled={disabled}
+          value={open ? query : value || ''} placeholder={value && !open ? '' : 'Search vendor'}
+          aria-label="Vendor" role="combobox" aria-expanded={open} aria-autocomplete="list"
+          onFocus={openList} onClick={openList} onChange={(e) => { setQuery(e.target.value); setOpen(true); }} onKeyDown={onKey} />
+        <span className="vendor-caret" aria-hidden="true" />
+      </div>
       {value && onClear && !disabled && (
         <button type="button" className="vendor-clear" title="Remove vendor" aria-label="Remove vendor" onMouseDown={(e) => { e.preventDefault(); onClear(); setOpen(false); setQuery(''); }}>×</button>
       )}
-      <span className="vendor-caret" aria-hidden="true" />
       {open && pos && (
         <div className="vendor-pop" role="listbox" onScroll={onScroll}
           style={{ left: pos.left, width: pos.width, top: pos.top == null ? 'auto' : pos.top, bottom: pos.bottom == null ? 'auto' : pos.bottom }}>

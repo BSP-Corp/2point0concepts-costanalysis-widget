@@ -59,10 +59,13 @@ function SkuPicker({ skus, value, valueLabel, selectedId, disabled, placeholder,
 
   return (
     <div className="sku-picker" ref={box}>
-      <AutoText ref={input} className={'cell-input sku-input' + (hasValue ? '' : ' is-empty')} disabled={disabled}
-        value={open ? query : shownValue} placeholder={disabled ? placeholder : hasValue ? '' : (loading ? 'Loading SKUs…' : 'Search SKUs')}
-        aria-label="SKU" role="combobox" aria-expanded={open} aria-autocomplete="list"
-        onFocus={() => { if (!disabled) setOpen(true); }} onChange={(e) => { setQuery(e.target.value); setOpen(true); }} onKeyDown={onKey} />
+      {/* the field and its × are flex siblings: the × sits beside the box, never on top of the text */}
+      <div className="pick-field">
+        <AutoText ref={input} className={'cell-input sku-input' + (hasValue ? '' : ' is-empty')} disabled={disabled}
+          value={open ? query : shownValue} placeholder={disabled ? placeholder : hasValue ? '' : (loading ? 'Loading SKUs…' : 'Search SKUs')}
+          aria-label="SKU" role="combobox" aria-expanded={open} aria-autocomplete="list"
+          onFocus={() => { if (!disabled) setOpen(true); }} onChange={(e) => { setQuery(e.target.value); setOpen(true); }} onKeyDown={onKey} />
+      </div>
       {hasValue && !disabled && (
         <button type="button" className="sku-clear" title="Clear SKU" aria-label="Clear SKU" onMouseDown={(e) => { e.preventDefault(); onClear(); setQuery(''); }}>×</button>
       )}
