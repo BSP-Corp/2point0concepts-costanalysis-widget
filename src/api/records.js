@@ -5,7 +5,7 @@ import { DATA_SOURCE } from '../config/constants.js';
 
 export const REPORT = {
   Work_Package_Scope: 'All_Work_Package_Scopes', WP_Scope_Item: 'WP_Scope_Item_Report', Shipment: 'All_Shipments',
-  Local_Transport_Trip: 'All_Local_Transport_Trips', Logistics_Allocation: 'All_Logistics_Allocations', Vehicle_Rate: 'All_Vehicle_Rates', Estimate: 'Estimate_Report'
+  Local_Transport_Trip: 'All_Local_Transport_Trips', Logistics_Allocation: 'All_Logistics_Allocations', Vehicle_Rate: 'All_Vehicle_Rates', Estimate: 'Estimate_Report', Payment_Terms: 'All_Payment_Terms'
 };
 let estimateId = '', userName = '';
 export const setRecordsEstimate = (id, user) => { estimateId = String(id || ''); userName = user || ''; };
@@ -15,6 +15,7 @@ export const currentEstimate = () => estimateId;
 const mem = {};
 let seq = 1;
 const D = () => window.ZOHO.CREATOR.DATA;
+const MAX = 1000;   // Creator accepts only 200, 500 or 1000 for max_records
 const ok = (r) => { if (r && r.code !== undefined && r.code !== 3000) throw new Error((r.message || 'Creator error') + ' (' + r.code + ')'); return r; };
 // Lookup values come back as {ID, display_value}; keep the ID.
 const flat = (rec) => Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, v && typeof v === 'object' && !Array.isArray(v) && 'ID' in v ? v.ID : v]));
@@ -25,7 +26,7 @@ export function list(form, criteria, raw) {
     const m = /^\((\w+) == "?([^"]*)"?\)$/.exec(criteria || '');
     return Promise.resolve(m ? rows.filter((r) => String(r[m[1]]) === m[2]) : rows.slice());
   }
-  return D().getRecords({ report_name: REPORT[form], criteria, max_records: 1000 })
+  return D().getRecords({ report_name: REPORT[form], criteria, max_records: MAX })
     .then((r) => (raw ? ok(r).data : ok(r).data.map(flat)))
     .catch((e) => { if (e && (e.code === 9280 || /no records/i.test(JSON.stringify(e)))) return []; throw e; });   // 9280 = no records
 }
@@ -58,10 +59,10 @@ const isTrue = (v) => v === true || /^(true|yes|1)$/i.test(String(v || ''));
 export function listCostAnalyses() {
   if (DATA_SOURCE === 'static') return Promise.resolve([]);
   return list('Estimate', '', true).then((rows) => {
-    if (rows[0]) console.info('[cost-analysis] header list: ' + rows.length + ' estimates, Deals sample', rows[0].Deals);
+    if (rows[0]) console.info('[cost-analysis] header list: ' + rows.length + ' estimates, Deals sample', rows[0].Deals, 'Quote_No_Books' in rows[0] ? '' : '(Quote_No_Books column missing in Estimate_Report)');
     const byDeal = new Map();
     rows.forEach((r) => {
-      const d = dealOf(r.Deals); const q = String(r.Quote_No || '').trim();
+      const d = dealOf(r.Deals); const q = String(r.Quote_No_Books || r.Quote_No || '').trim();   // Zoho Books estimate no. first (as on the versions)
       if (!d.key || !q) return;   // not valid: no CRM deal or no quote number
       const cur = byDeal.get(d.key);
       const better = !cur || (isTrue(r.Latest_version) && !isTrue(cur.r.Latest_version)) || (isTrue(r.Latest_version) === isTrue(cur.r.Latest_version) && Number(r.ID) > Number(cur.r.ID));
@@ -73,4 +74,29 @@ export function listCostAnalyses() {
       return { value: String(r.ID), label: name + ' · ' + q + (acc && acc !== name ? ' · ' + acc : '') };
     }).sort((a, b) => a.label.localeCompare(b.label));
   });
+}
+
+// ---- Terms & Conditions: Payment_Terms record of the Estimate (Terms_Lines subform), else the Developer Parameters template ----
+// Template: Developer_Parameters → Payment_Terms_Input_Template (Section Name · Type · Party · Label · Description · Sort).
+const TPL_REPORTS = ['Developer_parameters1'];   // Developer_Parameters report (2Point0concepts DS)
+const full = (report, rec) => D().getRecordById({ report_name: report, id: rec.ID }).then((x) => ok(x).data || rec).catch(() => rec);
+export function getTermsTemplate() {
+  if (DATA_SOURCE === 'static') return Promise.resolve({ Payment_Terms_Introduction: 'These terms form part of the quotation.', payment_Terms_Notes: '', Payment_Terms_Input_Template: [
+    { Name: 'General', Type_field: 'Paragraph', Description: 'Prices are valid for 30 days from the quotation date.', Sort: 1 },
+    { Name: 'General', Type_field: 'Item', Label: 'Validity', Description: 'Quotation valid for 30 days.', Sort: 2 },
+    { Name: 'General', Type_field: 'Linked', Label: 'Payment Terms', Description: '', Sort: 3 },
+    { Name: 'Responsibilities', Type_field: 'Sub-heading', Description: 'Client scope', Sort: 1 },
+    { Name: 'Responsibilities', Type_field: 'Item', Party: 'Client', Label: 'Power', Description: 'Power points at every device location.', Sort: 2 },
+    { Name: 'Responsibilities', Type_field: 'Item', Party: '2point0', Label: 'Testing', Description: 'Testing and commissioning of the system.', Sort: 3 }] });
+  const tryAt = (i) => (i >= TPL_REPORTS.length ? Promise.resolve(null)
+    : D().getRecords({ report_name: TPL_REPORTS[i], field_config: 'all', max_records: MAX }).then((r) => { const rec = (ok(r).data || [])[0]; return rec ? full(TPL_REPORTS[i], rec) : null; })
+      .catch((e) => { if (e && (e.code === 9280 || /no records/i.test(JSON.stringify(e)))) return null; console.warn('[cost-analysis] T&C template report ' + TPL_REPORTS[i], e); return tryAt(i + 1); }));
+  return tryAt(0);
+}
+export function getEstimateTerms(estId) {
+  if (DATA_SOURCE === 'static') return list('Payment_Terms', '(Estimate == ' + estId + ')', true).then((rows) => rows[0] || null);
+  // field_config 'all' returns the Terms_Lines subform rows; 9280 (no Payment Terms record yet) → null → the template is used
+  return D().getRecords({ report_name: REPORT.Payment_Terms, criteria: '(Estimate == ' + estId + ')', field_config: 'all', max_records: MAX })
+    .then((r) => { const rec = (ok(r).data || [])[0]; return rec ? full(REPORT.Payment_Terms, rec) : null; })
+    .catch((e) => { if (e && (e.code === 9280 || /no records/i.test(JSON.stringify(e)))) return null; throw e; });
 }

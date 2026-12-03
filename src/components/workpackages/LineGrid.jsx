@@ -21,7 +21,8 @@ const COLS = [
   { key: 'model', label: 'Model #', w: 170, show: (l) => l.model },
   { key: 'sku', label: 'SKU #', w: 130, pick: true, show: (l) => l.sku || l.skuName },
   { key: 'description', label: 'Item Description', w: 300, show: (l) => l.description },
-  { key: 'qty', label: 'Qty', w: 120, n: true, edit: true },
+  { key: 'uom', label: 'Unit of Measurement', w: 150, pick: true, show: (l) => l.uom },
+  { key: 'qty', label: 'Qty', w: 80, n: true, edit: true },
   { key: 'markup', label: 'Mark Up', w: 76, n: true, edit: true, show: (l) => pct(l.markup) },
   { key: 'unitCost', label: 'Unit Cost', w: 104, n: true, money: (l) => l.unitCost },
   { key: 'unitPrice', label: 'Unit Price', w: 104, n: true, money: (l) => l.unitPrice },
@@ -41,7 +42,7 @@ const readHidden = () => { try { const v = localStorage.getItem(HIDE_KEY); retur
 function ShowCell({ c, l, m, money }) {
   if (c.key === 'margin') { const b = marginBand(m.margin); return <span className={'lg-mg tone-' + (b ? b.key : 'none')}>{pct(m.margin)}</span>; }
   if (c.money) return money.fmt(c.money(l, m));
-  if (c.key === 'qty') return <>{l.quantity}{l.uom ? <small className="lg-unit"> {l.uom}</small> : null}</>;
+  if (c.key === 'qty') return <>{l.quantity}</>;
   const v = c.show ? c.show(l) : '';
   return txt(v) ? <span className="lg-txt" title={String(v)}>{v}</span> : null;
 }
@@ -67,7 +68,7 @@ function LiveCells({ l, cols, onEdit, onPatch, money, focusCol }) {
     <span ref={box} hidden />
     {cols.map((c) => (
       <td key={c.key} data-col={c.key} className={'lg-c is-live' + (c.n ? ' n' : '') + (c.ro ? ' ro' : '')}>
-        {c.ro ? <ShowCell c={c} l={l} m={m} money={money} /> : c.key === 'qty' ? <span className="lg-qty">{C.qty}{C.uom}</span> : C[c.key]}
+        {c.ro ? <ShowCell c={c} l={l} m={m} money={money} /> : C[c.key]}
         {c.key === 'category' && listError}
         {c.key === 'sku' && skuHint}
       </td>

@@ -56,6 +56,8 @@ export const API = {
   bundle: { name: 'Widget_Get_Cost_analysis', fn: 'Widget.get_cost_analysis', method: 'GET', param: 'quo_data', publicKey: '' },      // Widget.get_cost_analysis
   workPackages: { name: 'Widget_Get_Work_packages', fn: 'Widget.get_work_packages', method: 'GET', param: 'quo_data', publicKey: '' }, // Widget.get_work_packages
   // Pipeline stage: {"ID","action":"list"} → CRM Deals Stage picklist; {"ID","action":"update","stage"} → CRM deal + Estimate.Deal_Stage
+  // Terms & Conditions: Widget.terms(string quo_data) — {ID, action:get|template|save, …} (docs/creator/Widget.terms.dg)
+  terms: { name: 'Widget_Terms', fn: 'Widget.terms', method: 'POST', param: 'quo_data', publicKey: '' },
   dealStage: { name: 'Widget_Deal_Stage', fn: 'Widget.deal_stage', method: 'POST', param: 'quo_data', publicKey: '' },           // Widget.deal_stage
   // Cascading Category → Type → Brand → Model → SKU options: Widget.get_sku_options(string quo_data)
   // in {"category_id","type_id","brand_id","model"} → out {selected, categories, types, brands, models, skus}

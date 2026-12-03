@@ -35,7 +35,7 @@ function costingLine(l, wpName, base, baseId, edited) {
     Extended_Warranty: Math.max(0, Math.round(Number(l.extendedWarranty) || 0))   // line only; the Product's Warranty is never written
   };
   if (!l.isNew) row.id = String(l.id);       // existing Costing_Lineitem record
-  if (edited) row.edited = true;             // update: the function writes these values into that record
+  if (edited) { row.edited = true; row.isEdited = true; }   // update (incl. Model / UoM changes): the function writes these values into that record
   return row;
 }
 

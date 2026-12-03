@@ -124,7 +124,11 @@ map Widget.get_cost_analysis(string quo_data)
 				}
 				contextMap.put("tax",{"rate":countryTaxRate,"name":countryTaxName});
 				dealRef = estimate.ID.toString();
-				if(ifnull(estimate.Quote_No,"") != "")
+				if(ifnull(estimate.Quote_No_Books,"") != "")
+				{
+					dealRef = estimate.Quote_No_Books;
+				}
+				else if(ifnull(estimate.Quote_No,"") != "")
 				{
 					dealRef = estimate.Quote_No;
 				}
@@ -162,9 +166,14 @@ map Widget.get_cost_analysis(string quo_data)
 							{
 								dealMap.put("owner",ifnull(crmDeal.get("Owner").get("name"),""));
 							}
-							if(dealMap.get("stage") == "")
+							// live CRM stage first (Estimate.Deal_Stage is only a copy and goes stale when the stage changes in CRM)
+							if(ifnull(crmDeal.get("Stage"),"") != "")
 							{
-								dealMap.put("stage",ifnull(crmDeal.get("Stage"),""));
+								dealMap.put("stage",crmDeal.get("Stage"));
+								if(ifnull(estimate.Deal_Stage,"") != crmDeal.get("Stage"))
+								{
+									estimate.Deal_Stage=crmDeal.get("Stage");
+								}
 							}
 						}
 					}
@@ -227,9 +236,15 @@ map Widget.get_cost_analysis(string quo_data)
 						versionText = "V." + versionNo;
 					}
 					versionLabel = versionText;
-					if(ifnull(versionRec.Quote_No,"") != "")
+					// Zoho Books estimate number first (Quote_No_Books), else the Creator Quote_No
+					versionQuoteNo = ifnull(versionRec.Quote_No_Books,"").trim();
+					if(versionQuoteNo == "")
 					{
-						versionLabel = versionRec.Quote_No + " - " + versionText;
+						versionQuoteNo = ifnull(versionRec.Quote_No,"");
+					}
+					if(versionQuoteNo != "")
+					{
+						versionLabel = versionQuoteNo + " - " + versionText;
 					}
 					statusName = "";
 					if(versionRec.Status != null)
@@ -344,7 +359,7 @@ map Widget.get_cost_analysis(string quo_data)
 								projectId = linkedProject.ID.toString();
 							}
 						}
-						quoteList.add({"id":versionRec.ID.toString(),"quoteNumber":versionRec.Quote_No,"version":versionNo,"versionId":versionRec.ID.toString(),"status":statusName,"createdAt":createdAt,"statusUpdatedAt":statusUpdatedAt,"expiryDate":expiryDate,"total":quoteTotal.round(2),"sentAt":"","fileUrl":"","projectId":projectId});
+						quoteList.add({"id":versionRec.ID.toString(),"quoteNumber":versionQuoteNo,"version":versionNo,"versionId":versionRec.ID.toString(),"status":statusName,"createdAt":createdAt,"statusUpdatedAt":statusUpdatedAt,"expiryDate":expiryDate,"total":quoteTotal.round(2),"sentAt":"","fileUrl":"","projectId":projectId});
 					}
 				}
 				quoteStatuses = List();

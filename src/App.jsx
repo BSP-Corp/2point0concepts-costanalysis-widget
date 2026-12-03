@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getCostAnalysis, getWorkPackages, readParams, saveVersion, openEstimateAfterReload, clearCache, setSkuCountry, syncBoq, backToProject, projectFromAction, goHome } from './api/source.js';
+import { getTerms, getCostAnalysis, getWorkPackages, readParams, saveVersion, openEstimateAfterReload, clearCache, setSkuCountry, syncBoq, backToProject, projectFromAction, goHome, getDeals } from './api/source.js';
 import { useExit } from './lib/useExit.js';
 import { buildSummary, applyLineEdit, categoryTotalsOf, normalizeVersions, entityTaxRate, milestoneRows } from './lib/calc.js';
 import { makeMoney, MoneyProvider } from './lib/money.js';
@@ -14,7 +14,7 @@ import CaHeader from './components/layout/CaHeader.jsx';
 import DevNotice from './components/common/DevNotice.jsx';
 import LogisticsView from './components/logistics/LogisticsView.jsx';
 import { setRecordsEstimate } from './api/records.js';
-import TermsView from './components/documents/TermsView.jsx';
+import TermsView, { fromReply, combinedText, payInline } from './components/documents/TermsView.jsx';
 import MasterSowView from './components/documents/MasterSowView.jsx';
 import MilestonesPanel from './components/panels/MilestonesPanel.jsx';
 import StageProgress from './components/deal/StageProgress.jsx';
@@ -107,6 +107,7 @@ export default function App({ Layout }) {
   const seq = useRef(0);
   const [restoredView] = useState(readSavedView);                // read once (initializer), not on every render
   const restored = useRef(restoredView);
+  const caId = useRef('');              // cost analysis the header picker shows (the entry record), unchanged by version switches
 
   useEffect(() => {
     let alive = true;
@@ -116,8 +117,15 @@ export default function App({ Layout }) {
         if (!alive) return;
         const r = restored.current;
         const ids = new Set(b.costing.versions.map((v) => v.id));
+        caId.current = String(b.costing.currentVersionId);
         setRaw(b);
-        setVersionId(r && ids.has(r.versionId) ? r.versionId : b.costing.currentVersionId);
+        setVersionId(b.costing.currentVersionId);
+        // Restored view on another version (after a save / reload): load that version as the opened quote.
+        if (r && ids.has(r.versionId) && String(r.versionId) !== String(b.costing.currentVersionId)) {
+          getCostAnalysis({ ...params.current, quo_id: r.versionId })
+            .then((b2) => { if (!alive) return; params.current = { ...params.current, quo_id: r.versionId }; setRaw(b2); setVersionId(String(r.versionId)); })
+            .catch((e) => console.error('[cost-analysis] restore version failed', e));
+        }
         setDisplayCode(r && r.displayCode ? r.displayCode : b.context.currency);
         if (r && r.view) { setView(r.view); setVisited((s) => ({ ...s, [r.view]: true })); }
         if (r && r.panel) setPanel(r.panel);
@@ -134,7 +142,7 @@ export default function App({ Layout }) {
     setSwitching(true);
     getCostAnalysis({ ...params.current, quo_id: id })
       .then((b) => {
-        params.current = { ...params.current, quo_id: id };
+        params.current = { ...params.current, quo_id: id }; caId.current = String(id);
         setEdits({}); setRemoved({}); setRenames({}); setNewPackages({}); setDrafts({}); setScopeEdits({}); setMsEdits(null); setScopeReset((n) => n + 1);
         setWps(null); setWpsError(''); wpsFor.current = ''; setPanel(null);
         setRaw(b); setVersionId(b.costing.currentVersionId);
@@ -142,6 +150,46 @@ export default function App({ Layout }) {
       })
       .catch((e) => { console.error('[cost-analysis] open cost analysis failed', e); setSwitching(false); setToast({ tone: 'error', text: 'Could not open that cost analysis. Please try again.' }); });
   };
+
+  // Quote version picker / Proposals row: the selected version is loaded as the opened quote, so its own payment milestones,
+  // Terms & Conditions and scopes show and can be edited (not the values of the version the page was opened on).
+  // Line edits stay per version; unsaved milestone / T&C / scope edits belong to the previous version and are dropped (asked first).
+  const [versionLoading, setVersionLoading] = useState('');
+  const selectVersion = (id) => {
+    id = String(id || '');
+    if (!id || !raw || id === String(versionId)) return;
+    if (id === String(raw.costing.currentVersionId)) { setVersionId(id); return; }
+    const docDirty = Object.keys(scopeEdits).length > 0 || !!msEdits;
+    if (docDirty && !window.confirm('You have unsaved Payment Terms / Terms & Conditions changes on this version. Switch and discard them?')) return;
+    setVersionLoading(id);
+    getCostAnalysis({ ...params.current, quo_id: id })
+      .then((b) => {
+        params.current = { ...params.current, quo_id: id };
+        setScopeEdits({}); setMsEdits(null); setScopeReset((n) => n + 1);
+        setRaw(b); setVersionId(b.costing.versions.some((v) => String(v.id) === id) ? id : b.costing.currentVersionId);
+        setVersionLoading('');
+      })
+      .catch((e) => { console.error('[cost-analysis] open version failed', e); setVersionLoading(''); setToast({ tone: 'error', text: 'Could not open that version. Please try again.' }); });
+  };
+
+  // CRM deal stage: the bundle carries the stage stored on the Estimate (Deal_Stage), which is stale when the stage was
+  // changed in Zoho CRM. The live stage is read from the CRM deal (Widget.deal_stage "deals", same deal id) and shown instead.
+  const liveStageFor = useRef('');
+  const [liveStage, setLiveStage] = useState(null);   // {key: CRM deal id, stage}
+  useEffect(() => {
+    const d = raw && raw.deal;
+    if (!d || !/^\d+$/.test(String(d.crmDealId || '')) || !String(d.title || '').trim()) return;
+    const key = String(d.crmDealId);
+    if (liveStageFor.current === key) return;
+    liveStageFor.current = key;
+    getDeals(raw.costing.currentVersionId, String(d.title).trim().slice(0, 60))
+      .then((r) => {
+        const hit = ((r && r.deals) || []).find((x) => String(x.id) === key);
+        console.info('[cost-analysis] live CRM stage', { deal: key, stored: d.stage, crm: hit && hit.stage });
+        if (hit && hit.stage) setLiveStage((cur) => (cur && cur.key === key && cur.saved ? cur : { key, stage: hit.stage }));
+      })
+      .catch((e) => console.warn('[cost-analysis] live CRM stage unavailable', e));
+  }, [raw]);
 
   // Version numbers normalised once (never a record ID); quotes carry the same number as their version.
   const bundle = useMemo(() => {
@@ -368,6 +416,7 @@ export default function App({ Layout }) {
 
   const stageSaved = useCallback((stage) => {
     setRaw((r) => ({ ...r, deal: { ...r.deal, stage } }));
+    setLiveStage((cur) => (cur ? { ...cur, stage, saved: true } : cur));
     setStageOpen(false);
     succeed(VERSION_MSG.stage(stage));
   }, [succeed]);
@@ -494,10 +543,16 @@ export default function App({ Layout }) {
   }, [statusBusy, saving, succeed, ensureBoq]);
 
   // ---- Unpriced BOQ CSV of the selected version (current lines incl. unsaved edits) ----
-  const downloadBoq = useCallback(() => {
-    if (!wpsView) return;
+  // Any version row: the selected one uses its lines on screen; another version's lines are read from Creator first.
+  const downloadBoq = useCallback((forId) => {
+    const vid = typeof forId === 'string' || typeof forId === 'number' ? String(forId) : String(versionId);   // a click event → selected version
     const ref = (bundle && bundle.deal && (bundle.deal.title || bundle.deal.id)) || 'Quote';
-    saveBlob(buildBoqCsv(wpsView), ('Unpriced BOQ ' + ref + ' ' + versionLabelOf(bundle.costing.versions.find((v) => v.id === versionId))).replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.csv');
+    const name = ('Unpriced BOQ ' + ref + ' ' + versionLabelOf(bundle.costing.versions.find((v) => String(v.id) === vid))).replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.csv';
+    if (vid === String(versionId)) { if (!wpsView) throw new Error('Lines are still loading'); saveBlob(buildBoqCsv(wpsView), name); return undefined; }
+    return getWorkPackages(vid).then((w) => {
+      if (!w || !(w.lines || []).length) throw new Error('This version has no line items');
+      saveBlob(buildBoqCsv(w), name);
+    });
   }, [wpsView, bundle, versionId]);
 
   // ---- Quotation PDF (prototype layout), in the selected display currency ----
@@ -511,13 +566,26 @@ export default function App({ Layout }) {
     const base = quote.versionId === versionId && wpsView ? wpsView.lines : [...w.lines, ...(drafts[quote.versionId] || [])];
     const lines = base.map((l) => ({ ...l, unitPrice: money.conv(l.unitPrice) }));
     const isOpened = quote.versionId === costing.currentVersionId;   // milestones / scopes belong to the opened Estimate
+    // Terms & Conditions on the quote = that version's Terms and Conditions record (Widget.terms), same numbering as the T&C tab;
+    // if it cannot be read, the Estimate's Terms and Conditions field is used as before.
+    let scopes = isOpened ? costing.scopes || [] : [];
+    try {
+      const t = await getTerms(quote.versionId, 'get');
+      const doc = fromReply(t);
+      if (doc.secs.length || doc.intro || doc.notes) {
+        const text = combinedText(doc, isOpened ? payInline(costing, summary) : '');
+        const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const html = text.split('\n').map((ln) => '<p>' + esc(ln) + '</p>').join('');
+        scopes = [...scopes.filter((x) => x.key !== 'terms'), { key: 'terms', title: 'Terms and Conditions', html }];
+      }
+    } catch (e) { console.warn('[cost-analysis] quote PDF: Terms and Conditions record unavailable, using the Estimate field', e); }
     const blob = buildQuotePdf({
       deal, costing, quote, currency: money.code, company: COMPANY_PROFILE,
       versionLabel: versionLabelOf(costing.versions.find((v) => v.id === quote.versionId)),
       workPackages: w.workPackages, lines,
       quoteTotal: money.conv(quote.total), taxRate,
       paymentTerms: isOpened ? milestoneRows(costing.paymentTerms, summary.total.grand).rows.map((t) => ({ ...t, amount: money.conv(t.amount) })) : [],
-      scopes: isOpened ? costing.scopes || [] : []
+      scopes
     });
     saveBlob(blob, quoteFileName(quote, deal));
   }, [bundle, versionId, wps, wpsView, drafts, money, taxRate, summary]);
@@ -539,7 +607,8 @@ export default function App({ Layout }) {
   if (error) return <div className="shell"><p className="note err">Cost analysis could not be loaded. {error}</p></div>;
   if (!bundle) return <div className="shell"><div className="skeleton tall" aria-busy="true" /></div>;
 
-  const { context, deal, costing } = bundle;
+  const { context, costing } = bundle;
+  const deal = liveStage && liveStage.key === String(bundle.deal.crmDealId || '') && liveStage.stage !== bundle.deal.stage ? { ...bundle.deal, stage: liveStage.stage } : bundle.deal;
   const dealProjectId = String((costing.quotes.find((q) => isApprovedStatus(q.status) && q.projectId) || {}).projectId || '');   // Project of the deal's approved version
   // Expiry date of the latest version that has one (highest version number): pre-filled for a new version or duplicate.
   const latestExpiry = [...costing.quotes].filter((q) => q.expiryDate).sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0) || String(b.createdAt).localeCompare(String(a.createdAt)))
@@ -584,7 +653,7 @@ export default function App({ Layout }) {
   return (
     <MoneyProvider value={money}>
       <div className="app ca">
-        <CaHeader context={context} deal={deal} costing={costing} versionId={versionId} onSelectVersion={setVersionId} view={view} onView={changeView}
+        <CaHeader context={context} deal={deal} costing={costing} versionId={versionId} onSelectVersion={selectVersion} versionLoading={versionLoading} caId={caId.current} view={view} onView={changeView}
           currency={money.code} onCurrency={setDisplayCode} onHistory={() => setHistoryOpen(true)} hasHistory={costing.versions.some((v) => String(v.history || '').trim() !== '')}
           onBack={fromProject ? () => backToProject(fromProject) : undefined} onHome={goHome}
           onProject={dealProjectId && dealProjectId !== String(fromProject) ? () => backToProject(dealProjectId) : undefined}
@@ -598,8 +667,8 @@ export default function App({ Layout }) {
               ms={{ terms: termsNow, editable: scopeEditable, locked: versionApproved, changed: milestonesChanged, onChange: editMilestones, onSave: saveChanges, saving, pending: changes.count }} />
             <Proposals
               costing={proposalsCosting} deal={deal} context={context} summary={summary}
-              selectedVersionId={versionId} onSelectVersion={setVersionId}
-              onDownloadQuote={downloadQuote} onChangeQuoteStatus={changeQuoteStatus} statusBusy={statusBusy} onGenerateQuote={generateQuote} onDownloadBoq={wpsView ? downloadBoq : undefined}
+              selectedVersionId={versionId} onSelectVersion={selectVersion}
+              onDownloadQuote={downloadQuote} onChangeQuoteStatus={changeQuoteStatus} statusBusy={statusBusy} onGenerateQuote={generateQuote} onDownloadBoq={downloadBoq}
               onOpenProject={backToProject}
             />
           </div>
@@ -627,7 +696,7 @@ export default function App({ Layout }) {
           )}
           {visited.terms && (
             <div hidden={view !== 'terms'} className="ca-stack">
-              <DevNotice title="Terms & Conditions" text="This page is new and still in development. Edits here still save to the quote's Terms and Conditions with Update Changes; document templates come next." />
+              <DevNotice title="Terms & Conditions" text="This page is new and still in development. Sections come from the Developer Parameters template and Save writes them to this quote's Payment Terms record." />
               <TermsView key={'t' + scopeReset} costing={proposalsCosting} deal={deal} summary={summary} versionLabel={versionLabel} onView={changeView}
                 scope={{ scopes: scopesNow, changedKeys: scopeChanged, editable: scopeEditable, locked: versionApproved, onChange: editScope }} />
             </div>

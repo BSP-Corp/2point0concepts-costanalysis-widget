@@ -60,7 +60,9 @@ function useCascade(l, onPatch) {
   const ids = l.ids || {};
   // The vendor narrows the lists to its items until a SKU is picked (Creator lists everything when the vendor has none);
   // once a SKU is picked the lists are the country's items, so changing the vendor never drops the item.
-  const sel = { vendor_id: hasProduct(l) ? '' : ids.vendor || '', category_id: ids.category || l.category || '', type_id: ids.type || l.type || '', brand_id: ids.brand || l.brand || '' };
+  const brandSel = ids.brand || l.brand || '';
+  // Model (picked or filled by a SKU) narrows the SKU list to that Model's SKUs (get_sku_options "model").
+  const sel = { vendor_id: hasProduct(l) ? '' : ids.vendor || '', category_id: ids.category || l.category || '', type_id: ids.type || l.type || '', brand_id: brandSel, model: brandSel ? String(l.model || '').trim() : '' };
   const key = JSON.stringify(sel);
   const [state, setState] = useState({ status: 'loading', data: null });
   const [attempt, setAttempt] = useState(0);   // Retry after a failed call (failed calls are not cached)
@@ -95,9 +97,9 @@ function useCascade(l, onPatch) {
     const listOf = { category: data.categories, type: data.types, brand: data.brands };
     const after = ORDER.slice(ORDER.indexOf(field) + 1);
     const cleared = Object.fromEntries(after.map((k) => [k, '']));
-    const immediate = { ...clearedProduct(l), ...cleared, [field]: nameIn(listOf[field], value) };
+    const immediate = { ...clearedProduct(l), ...cleared, model: '', [field]: nameIn(listOf[field], value) };
     onPatch(l.id, { ...immediate, ids: { ...ids, ...cleared, [field]: value, sku: '', ...(hasProduct(l) ? { uom: '' } : {}) } });
-    const q = { ...sel, ...Object.fromEntries(after.map((k) => [ID_KEY[k], ''])), [ID_KEY[field]]: value };
+    const q = { ...sel, ...Object.fromEntries(after.map((k) => [ID_KEY[k], ''])), [ID_KEY[field]]: value, model: '' };
     const mine = ++req.current;
     getSkuOptions(q).then((r) => {
       if (mine !== req.current) return;                       // a newer change already won
@@ -109,7 +111,7 @@ function useCascade(l, onPatch) {
       });
     }).catch((e) => console.error('[cost-analysis] SKU options unavailable', { selection: q, error: e }));
   };
-  return { state, change, retry: () => setAttempt((n) => n + 1) };
+  return { state, change, sel, retry: () => setAttempt((n) => n + 1) };
 }
 
 /* Every field of a Cost Line Item as a ready control (C), with the calculated values (m) and the validation flags.
@@ -117,7 +119,7 @@ function useCascade(l, onPatch) {
 export function useLineFields(l, onEdit, onPatch, tried) {
   const money = useMoney();
   const m = lineMath(l);
-  const { state, change, retry } = useCascade(l, onPatch);
+  const { state, change, sel, retry } = useCascade(l, onPatch);
   const d = state.data || {};
   const loading = state.status === 'loading';
   const ids = l.ids || {};
@@ -162,6 +164,18 @@ export function useLineFields(l, onEdit, onPatch, tried) {
     ids: { sku: String(s.ID), vendor: (ids.vendor && l.vendor ? ids.vendor : (s.vendor && s.vendor.ID) || ids.vendor || ''), uom: (s.unit && s.unit.ID) || ids.uom || '' }
   }); if (!(ids.vendor && l.vendor) && s.vendor) checkBooks(s.vendor); };
   const clearSku = () => onPatch(l.id, { ...clearedProduct(l), ids: { sku: '', uom: '' } });
+  // Model pick: get_sku_options with "model" returns only that Model's SKUs. Exactly one → fill it like a SKU pick
+  // (SKU, Item Description, UoM …); several → the SKU list shows only those and nothing else is filled. All fields stay editable.
+  const pickModel = (name) => {
+    const curSku = String(ids.sku || l.productId || '');
+    const keep = !!curSku && (d.skus || []).some((x) => String(x.ID) === curSku && String(x.model || '').trim() === name);
+    onPatch(l.id, keep ? { model: name } : { ...clearedProduct(l), model: name, ids: { sku: '', ...(hasProduct(l) ? { uom: '' } : {}) } });
+    if (keep || !name) return;
+    getSkuOptions({ ...sel, model: name })
+      .then((r) => { const list = (r.skus || []).filter((x) => String(x.model || '').trim() === name); if (list.length === 1) pickSku(list[0]); })
+      .catch((e) => console.error('[cost-analysis] SKU options for model unavailable', { model: name, error: e }));
+  };
+  const modelOpts = [...new Set([...(d.models || []), ...(String(l.model || '').trim() ? [String(l.model).trim()] : [])])].map((x) => ({ value: x, label: x }));
   // A selected item must be listed for the quote's country: once the item list for the brand is known, drop an item that is not in it.
   const skuId = ids.sku || l.productId || '';
   const notListed = state.status === 'ready' && !!brandVal && !!skuId && !(d.skus || []).some((x) => String(x.ID) === String(skuId));
@@ -196,7 +210,8 @@ export function useLineFields(l, onEdit, onPatch, tried) {
     sku: <div className={'sku-cell' + (noItem ? ' is-invalid' : '')}><SkuPicker skus={brandVal ? d.skus : []} value={l.sku} valueLabel={l.skuName} selectedId={ids.sku || l.productId} loading={loading} disabled={failed || !brandVal}
       placeholder={failed ? 'Product list unavailable' : !catVal ? 'Select category' : !typeVal ? 'Select type' : 'Select brand'}
       onPick={pickSku} onClear={clearSku} /></div>,
-    model: <Txt line={l} field="model" onEdit={onEdit} placeholder="Model" />,
+    model: <PopSelect label="Model" value={String(l.model || '').trim()} valueLabel={l.model} options={brandVal ? modelOpts : []} loading={loading} disabled={failed || !brandVal}
+      onChange={pickModel} placeholder={brandVal ? 'Select model' : 'Select brand'} minWidth={180} />,
     uom: <PopSelect label="UoM" value={idIn(d.units, ids.uom || l.uom)} valueLabel={l.uom} options={asOpts(d.units)} loading={loading} disabled={failed} onChange={pickLookup('uom', d.units)} placeholder="Select uom" minWidth={160} />,
     description: l.descFromProduct
       ? <div className="cell-readonly desc" title="From the Product master">{l.description}</div>

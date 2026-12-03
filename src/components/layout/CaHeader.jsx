@@ -20,8 +20,8 @@ const initials = (name) => String(name || '').trim().split(/\s+/).slice(0, 2).ma
 
 /* Cost Analysis header (ops-app-ux DealHeader): logo · title · deal owner · deal · quote version · History · View deal in CRM,
    then the quote's country, the six views and the display currency. Home / Back / Project keep their Creator navigation. */
-function CaHeader({ context, deal, costing, versionId, onSelectVersion, view, onView, currency, onCurrency, onHistory, hasHistory, onBack, onHome, onProject, onOpenCostAnalysis, switching }) {
-  const currentId = String(costing.currentVersionId || versionId);
+function CaHeader({ context, deal, costing, versionId, onSelectVersion, view, onView, currency, onCurrency, onHistory, hasHistory, onBack, onHome, onProject, onOpenCostAnalysis, switching, caId, versionLoading }) {
+  const currentId = String(caId || costing.currentVersionId || versionId);
   const [cas, setCas] = useState(null);   // null = loading
   // Every cost analysis opened in this session (starting with the one the page was opened with) stays in the list,
   // even when Estimate_Report does not show it, so the user can always switch back.
@@ -47,11 +47,13 @@ function CaHeader({ context, deal, costing, versionId, onSelectVersion, view, on
               onChange={(id) => id !== currentId && onOpenCostAnalysis && onOpenCostAnalysis(id)} />
           </span>
           <span className="ca-chip ca-ver">
-            <PopSelect label="Quote version" className="ca-ver-trigger" minWidth={240} value={versionId}
+            <PopSelect label="Quote version" className="ca-ver-trigger" minWidth={240} value={versionLoading ? "" : versionId} disabled={!!versionLoading}
+              valueLabel={versionLoading ? 'Opening…' : undefined}
               options={costing.versions.map((v) => ({ value: v.id, label: versionNameOf(v) }))} onChange={onSelectVersion} />
           </span>
         </div>
         <div className="ca-head-acts">
+          {onHome && <button type="button" className="ca-btn" onClick={onHome} title="Home · Projects dashboard"><Icon name="home" size={14} />Home</button>}
           {onBack && <button type="button" className="ca-btn" onClick={onBack} title="Back to the project"><Icon name="back" size={14} />Back</button>}
           {onProject && <button type="button" className="ca-btn" onClick={onProject} title="Open the project of the approved version"><Icon name="layers" size={14} />Project</button>}
           <button type="button" className="ca-btn" onClick={onHistory} title="Quote History"><Icon name="history" size={15} />History{hasHistory && <span className="ca-dot-amber" aria-hidden="true" />}</button>

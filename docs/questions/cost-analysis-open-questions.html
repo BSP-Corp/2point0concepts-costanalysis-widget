@@ -1,0 +1,267 @@
+<title>Cost Analysis Open Questions</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap">
+<style>
+/* Layout: one column — short intro, a clickable wireframe of the widget with numbered pins, then one card of questions per pin. */
+:root{
+  --bg:#f6f7fa; --surface:#ffffff; --ink:#1f2937; --muted:#6b7280; --line:#e3e8f0; --soft:#eef1f5;
+  --acc:#3940a6; --acc2:#5b6ee8; --acc-soft:#eef0fd; --tab:#f3effc; --tab-ink:#5b3fc4;
+  --wf:#e9ecf3; --wf2:#dde2ec;
+  --red-bg:#fdecee; --red:#a8323f; --amb-bg:#fdf5e3; --amb:#8a5d14; --grn-bg:#e8f6ef; --grn:#23795a;
+  --font:Lato,'Helvetica Neue',Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#14161c; --surface:#1d2029; --ink:#e7e9ef; --muted:#9aa1b2; --line:#2e3240; --soft:#262a35;
+  --acc:#9aa5ff; --acc2:#7c8cf5; --acc-soft:#262b48; --tab:#2a2540; --tab-ink:#c3b5ff;
+  --wf:#2a2e3a; --wf2:#343947;
+  --red-bg:#3a1f25; --red:#f2a3ad; --amb-bg:#3a2f18; --amb:#f0c97a; --grn-bg:#18352a; --grn:#8fdcb8; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14161c; --surface:#1d2029; --ink:#e7e9ef; --muted:#9aa1b2; --line:#2e3240; --soft:#262a35;
+  --acc:#9aa5ff; --acc2:#7c8cf5; --acc-soft:#262b48; --tab:#2a2540; --tab-ink:#c3b5ff;
+  --wf:#2a2e3a; --wf2:#343947;
+  --red-bg:#3a1f25; --red:#f2a3ad; --amb-bg:#3a2f18; --amb:#f0c97a; --grn-bg:#18352a; --grn:#8fdcb8; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 64px}
+.wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+h1{margin:0;font-size:28px;font-weight:900;letter-spacing:-.01em;text-wrap:balance}
+h2{margin:0;font-size:18px;font-weight:900;text-wrap:balance}
+.eyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);font-weight:700}
+.lead{margin:6px 0 0;color:var(--muted);max-width:68ch}
+.how{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--muted)}
+.how b{color:var(--ink)}
+.chip{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.chip.no{background:var(--red-bg);color:var(--red)} .chip.part{background:var(--amb-bg);color:var(--amb)} .chip.diff{background:var(--acc-soft);color:var(--acc)} .chip.out{background:var(--soft);color:var(--muted)}
+
+/* wireframe */
+.wf-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.wf-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.wf-top p{margin:0;font-size:13px;color:var(--muted)}
+.wf{border:1px dashed var(--wf2);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:11px;color:var(--muted);overflow-x:auto}
+.wf-row{display:flex;align-items:center;gap:8px;min-width:640px}
+.box{background:var(--wf);border-radius:6px;height:22px;display:inline-flex;align-items:center;padding:0 8px;white-space:nowrap;color:var(--muted)}
+.box.dark{background:var(--wf2)}
+.logo{width:22px;padding:0;justify-content:center}
+.grow{flex:1}
+.tabs{display:flex;gap:3px;padding:2px;border:1px solid var(--line);border-radius:8px;margin:0 auto}
+.tabs button{height:24px;padding:0 10px;border:0;border-radius:6px;background:var(--tab);color:var(--tab-ink);font:inherit;font-size:11px;cursor:pointer;position:relative;white-space:nowrap}
+.tabs button[aria-selected="true"]{background:linear-gradient(90deg,var(--acc2),var(--acc));color:#fff}
+.tabs button:focus-visible,.pin:focus-visible,.btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.body{min-width:640px;display:grid;gap:8px}
+.blk{background:var(--wf);border-radius:8px;padding:8px 10px;display:flex;align-items:center;gap:8px;min-height:34px;position:relative}
+.blk.tall{min-height:90px;align-items:flex-start}
+.blk.split{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:none;padding:0}
+.blk.split>.blk{min-height:70px;align-items:flex-start}
+.lines{display:flex;flex-direction:column;gap:5px;flex:1}
+.lines i{display:block;height:6px;border-radius:3px;background:var(--wf2)}
+.lines i:nth-child(2){width:82%} .lines i:nth-child(3){width:64%}
+.pin{flex:none;width:22px;height:22px;border-radius:999px;border:0;background:linear-gradient(135deg,var(--acc2),var(--acc));color:#fff;font:inherit;font-size:11px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px var(--acc-soft)}
+.pin.sm{width:18px;height:18px;font-size:10px;position:absolute;top:-7px;right:-7px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px}
+.legend button{border:0;background:none;padding:0;font:inherit;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.legend button:hover span:last-child{text-decoration:underline}
+
+/* questions */
+.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.btn{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.btn.pri{border:0;background:linear-gradient(90deg,var(--acc2),var(--acc));color:#fff}
+.note{font-size:12.5px;color:var(--muted)}
+.grp{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;scroll-margin-top:16px}
+.grp.flash{box-shadow:0 0 0 3px var(--acc-soft),0 0 0 4px var(--acc)}
+.grp-h{padding:14px 18px;display:flex;align-items:flex-start;gap:12px;border-bottom:1px solid var(--soft)}
+.grp-h .pin{cursor:default;margin-top:2px}
+.grp-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.grp-t .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.now{margin:0;font-size:13px;color:var(--muted)}
+.now b{color:var(--ink);font-weight:700}
+ol.qs{margin:0;padding:6px 18px 12px 18px;list-style:none;counter-reset:q;display:flex;flex-direction:column}
+ol.qs li{counter-increment:q;display:grid;grid-template-columns:34px minmax(0,1fr);gap:4px 10px;padding:12px 0;border-bottom:1px solid var(--soft)}
+ol.qs li:last-child{border-bottom:0}
+ol.qs li::before{content:counter(q);grid-row:span 3;width:26px;height:26px;border-radius:8px;background:var(--acc-soft);color:var(--acc);font-weight:900;font-size:12px;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.q{font-weight:700}
+.why{font-size:13px;color:var(--muted)}
+.ans{width:100%;min-height:34px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;font-size:13.5px;background:var(--bg);color:var(--ink)}
+.ans:focus{outline:2px solid var(--acc);outline-offset:0;border-color:transparent}
+.foot{font-size:12.5px;color:var(--muted)}
+@media (max-width:560px){h1{font-size:23px} .grp-h{padding:12px 14px} ol.qs{padding:4px 14px 10px}}
+@media (prefers-reduced-motion:no-preference){.grp{transition:box-shadow .3s}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">2Point0concepts · Cost Analysis widget</div>
+    <h1>Open questions before we build the next parts</h1>
+    <p class="lead">The design shows more than the widget does today. These questions cover only those extra parts. Click a number on the sample screen to jump to its questions. Write the client's answer under each question, then press "Copy questions and answers" to paste it into an email or a doc.</p>
+  </header>
+
+  <div class="how" aria-label="What the labels mean">
+    <span><span class="chip no">Not built</span> only in the design</span>
+    <span><span class="chip part">Preview only</span> screen is there, nothing is saved</span>
+    <span><span class="chip diff">Built differently</span> works, but not like the design</span>
+    <span><span class="chip out">Outside the widget</span> another screen in the design</span>
+  </div>
+
+  <section class="wf-card" aria-labelledby="wfh">
+    <div class="wf-top"><h2 id="wfh">Sample screen of the widget</h2><p>Click a tab to see its layout. Numbers point to the questions below.</p></div>
+    <div class="wf" id="wf">
+      <div class="wf-row">
+        <span class="box logo dark">●</span><span class="box">Cost Analysis</span><span class="box">Deal owner</span>
+        <span class="box dark">Deal ▾</span><span class="box dark">Version ▾</span><span class="grow"></span>
+        <span class="box">History</span><span class="box">View deal in CRM</span>
+      </div>
+      <div class="wf-row">
+        <span class="box">UAE</span>
+        <div class="tabs" role="tablist" aria-label="Widget tabs" id="tabs"></div>
+        <span class="box">USD · AED · SAR</span>
+      </div>
+      <div class="body" id="wfbody" role="tabpanel"></div>
+    </div>
+    <div class="legend" id="legend" aria-label="Question groups"></div>
+  </section>
+
+  <div class="tools">
+    <button type="button" class="btn pri" id="copy">Copy questions and answers</button>
+    <button type="button" class="btn" id="copyq">Copy questions only</button>
+    <span class="note" id="copied" role="status"></span>
+  </div>
+
+  <div id="groups" style="display:flex;flex-direction:column;gap:14px"></div>
+
+  <p class="foot">Answers you type stay in this browser only. Use the copy buttons to send them to the team.</p>
+</div>
+
+<script>
+const G = [
+ { id:'g1', tab:'wps', title:'Work Packages · Build work packages with Claude', st:['no','Not built'],
+   now:'Today the team adds packages and lines by hand. The design adds a box to drop an RFP, tender or BOQ so Claude splits it into packages and lines.',
+   q:[
+    ['Which files do clients usually send: tender PDF, BOQ in Excel, or Word briefs? Can you share 2 or 3 real samples?','We need real files to test how well the split works.'],
+    ['After Claude splits the file, who checks the result before the lines are created: sales or the solution team?','Decides who sees the "Create" button.'],
+    ['If an item is not in the Hardware List, should Claude add a new item, or leave the line for someone to pick?','Adding items automatically can create duplicates.'],
+    ['The design sends client questions to "Clarifications". Where should these live: a new tab, or a note on the quote?','There is no Clarifications screen today.']
+   ]},
+ { id:'g2', tab:'wps', title:'Work Packages · Scope of Work per package', st:['part','Preview only'],
+   now:'The screen opens from "Scope of Work" on each package, with an "In development" banner. Nothing is saved yet.',
+   q:[
+    ['Where should uploaded drawings and documents be kept: on the work package, on the Estimate, or in WorkDrive?','DWG files can be large; Creator has file size limits.'],
+    ['What is the biggest file you expect (MB)?','Tells us if Creator upload is enough or we need WorkDrive.'],
+    ['Who is allowed to press "Confirm scope"? Does a manager need to approve it?','Decides permissions and whether we need an approval step.'],
+    ['If the quote changes after the scope is confirmed, can people still edit it, or does it need a new version?','Same rule as quote versions, or a different one.'],
+    ['Is the "Type of space" list (13 items: Boardroom, Meeting room, Auditorium …) final?','The list is fixed in Creator; changes need a Creator update.']
+   ]},
+ { id:'g3', tab:'cable', title:'Cable Schedule', st:['no','Not built'],
+   now:'The tab only shows an "In development" message. The design has cable runs (From, To, Signal, Cable type, Qty), drafted by Claude from a schematic.',
+   q:[
+    ['Who prepares cable runs today, and in which file? Can you share one sample?','We will copy the columns the team already uses.'],
+    ['Should cables be priced in the quote as their own lines, or included inside the package price?','Changes the totals on the Summary tab.'],
+    ['The design adds 10% extra length. Is that always 10%, or set per project?','Fixed value or a field the user can change.'],
+    ['Is there a naming rule for cable labels (for example AV01-C001)?','Needed for the Labels export.'],
+    ['Are CSV and PDF exports enough, or do you also need Excel?','Export formats.']
+   ]},
+ { id:'g4', tab:'logistics', title:'Logistics · cost calculation', st:['diff','Built differently'],
+   now:'Today: the team types freight, duty, clearance and insurance per shipment, plus local trips, and allocates the total to packages. The design instead works it out from each item\'s weight and size (rate per kg for Air / Sea / Courier).',
+   q:[
+    ['Which way do you want: type the costs per shipment (today), or calculate from weight and size per item (design)?','The two ways need different data; this is the biggest decision here.'],
+    ['If we calculate: where do item weights and box sizes come from, the Hardware List or typed in on each quote?','The Hardware List has no weight or size fields today.'],
+    ['Who keeps the rates (AED per kg, local transport per zone) up to date, and how often do they change?','Decides if rates live in a settings form.'],
+    ['Customs is shown as 5% of goods value. Is it always 5%? Is KSA different?','The rate may need to depend on the country.'],
+    ['Logistics mark-up: one % per quote? Should logistics show as its own line on the quote, or be spread into the items?','Changes how the client sees the price.']
+   ]},
+ { id:'g5', tab:'logistics', title:'Logistics · forwarder quote link', st:['no','Not built'],
+   now:'The design lets forwarders (for example IOR, Asian Tiger) open a link, see the shipment and type their price. Nothing like this exists yet.',
+   q:[
+    ['Is it OK for forwarders to open the link without a Zoho login?','Needs a Creator published page or a portal user licence.'],
+    ['Should Zoho email the link automatically, or will the team copy and send it?','Automatic email needs an email template and sender.'],
+    ['When several forwarders reply, should the cheapest be picked automatically, or does someone choose?','Decides if we need an approval step.']
+   ]},
+ { id:'g6', tab:'terms', title:'Terms & Conditions · templates', st:['part','In development'],
+   now:'People can edit the terms on each quote today. The design adds ready-made templates to pick from.',
+   q:[
+    ['Is this template list final: Standard AV UAE, Digital Signage UAE, AV KSA, AMC / Service?','We will create these as records.'],
+    ['Who is allowed to change a template?','Admin only, or each sales person.'],
+    ['Do you need the terms in Arabic as well?','Right-to-left text needs extra work in the PDF.']
+   ]},
+ { id:'g7', tab:'sow', title:'Master SOW', st:['part','In development'],
+   now:'Today the SOW is built from the quote and can be exported as PDF and Word. "Compile with Claude" and attachments are not built.',
+   q:[
+    ['Who approves the Master SOW before it goes to the client?','We may need an approval status.'],
+    ['Does the client sign the SOW? If yes, by Zoho Sign or on paper?','Zoho Sign needs a connection and a template.'],
+    ['Which documents should be added at the end of the SOW: drawings, datasheets, schedules?','Defines the Attachments section.'],
+    ['Is the current PDF look (logo, colours, page footer) OK, or is there an official company template?','We will match it.']
+   ]},
+ { id:'g8', tab:'summary', title:'Proposals · technical proposal upload', st:['no','Not built'],
+   now:'The design shows an upload button for the technical proposal on the draft version. Today only Quote and BOQ downloads are there.',
+   q:[
+    ['Upload one technical proposal per version, or one per deal?','Decides which record keeps the file.'],
+    ['Should the technical proposal be attached when the quote is sent to the client?','Links it to the quote email.']
+   ]},
+ { id:'g9', tab:'all', title:'Claude (AI) in the widget', st:['no','Not built'],
+   now:'Several buttons in the design use Claude: build packages, draft scope, suggest criteria, cable runs, compile SOW, read vendor price lists. None are connected yet.',
+   q:[
+    ['Is it approved to send client documents (drawings, tenders) to Claude? Are there NDA or data rules?','We must check this before connecting anything.'],
+    ['Who pays for the Claude account, and is there a monthly budget?','Each use has a cost.'],
+    ['Which Claude feature is most useful first? Please rank: build packages, draft scope, cable runs, compile SOW, read price lists.','We will build in that order.']
+   ]},
+ { id:'g10', tab:'none', title:'Master Hardware List', st:['out','Outside the widget'],
+   now:'The design shows one item list used by Cost Analysis, Logistics, Cable Schedule and Services, with a vendor price-list import by Claude.',
+   q:[
+    ['Should this be a separate page in the app, or a screen inside this widget?','It is shared by several modules, so a separate page fits better.'],
+    ['Which vendors\' price lists come first, and in which format (Excel, PDF, email)?','We will test with those files first.'],
+    ['Are prices different for UAE and KSA (different Books organisations)?','Decides if each price is stored per country.']
+   ]}
+];
+const TABS=[['summary','Summary & Payment Terms'],['wps','Work Packages'],['cable','Cable Schedule'],['logistics','Logistics'],['terms','Terms & Conditions'],['sow','Master SOW']];
+const num = (id) => G.findIndex((g) => g.id === id) + 1;
+const pin = (id, sm) => '<button type="button" class="pin' + (sm ? ' sm' : '') + '" data-go="' + id + '" aria-label="Questions ' + num(id) + '">' + num(id) + '</button>';
+const L = '<span class="lines"><i></i><i></i><i></i></span>';
+const BODY = {
+  summary: '<div class="blk">CRM deal progress ' + L + '</div><div class="blk">Cost and selling price summary ' + L + '</div><div class="blk">Payment terms ' + L + '</div><div class="blk">Proposals · Quote · BOQ · <b>Technical proposal ↑</b> ' + L + pin('g8', 1) + '</div>' + '<div class="blk">Claude buttons across the widget ' + L + pin('g9', 1) + '</div>',
+  wps: '<div class="blk">Totals: cost · price · profit · margin</div><div class="blk tall">Build work packages with Claude · drop RFP / tender / BOQ ' + L + pin('g1', 1) + '</div><div class="blk tall">AV01 · line sheet (vendor, SKU, qty, mark-up …) <span class="box dark" style="margin-left:auto">Scope of Work</span>' + pin('g2', 1) + '</div>',
+  cable: '<div class="blk tall">Drop schematic · Claude drafts cable runs ' + L + pin('g3', 1) + '</div><div class="blk tall">Cable runs: From · To · Signal · Cable type · Qty ' + L + '</div>',
+  logistics: '<div class="blk split"><div class="blk">Items to move · weight · size · rate per kg ' + L + pin('g4', 1) + '</div><div class="blk">Fees · local transport by zone · mark-up ' + L + '</div></div><div class="blk">Send to forwarders · quote link ' + L + pin('g5', 1) + '</div>',
+  terms: '<div class="blk split"><div class="blk">Template ▾ · terms editor ' + L + pin('g6', 1) + '</div><div class="blk">Preview as on the quotation ' + L + '</div></div>',
+  sow: '<div class="blk split"><div class="blk">Sections · Compile with Claude ' + L + pin('g7', 1) + '</div><div class="blk">Document preview · Export PDF / Word ' + L + '</div></div><div class="blk">Attachments ' + L + '</div>'
+};
+const tabsEl = document.getElementById('tabs'), bodyEl = document.getElementById('wfbody');
+let cur = 'wps';
+function showTab(k){
+  cur = k;
+  tabsEl.innerHTML = TABS.map(([t, l]) => '<button type="button" role="tab" id="tab-' + t + '" aria-selected="' + (t === k) + '" data-tab="' + t + '">' + l + '</button>').join('');
+  bodyEl.innerHTML = BODY[k];
+  bodyEl.setAttribute('aria-labelledby', 'tab-' + k);
+}
+tabsEl.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); });
+showTab(cur);
+
+const store = { get(k){ try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set(k, v){ try { localStorage.setItem(k, v); } catch (e) {} } };
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+document.getElementById('groups').innerHTML = G.map((g, gi) =>
+  '<section class="grp" id="' + g.id + '" aria-labelledby="' + g.id + 'h"><div class="grp-h"><span class="pin" aria-hidden="true">' + (gi + 1) + '</span><div class="grp-t"><div class="row"><h2 id="' + g.id + 'h">' + esc(g.title) + '</h2><span class="chip ' + g.st[0] + '">' + g.st[1] + '</span></div><p class="now"><b>Now:</b> ' + esc(g.now) + '</p></div></div>' +
+  '<ol class="qs">' + g.q.map(([q, w], qi) => { const id = g.id + 'q' + (qi + 1); return '<li><span class="q" id="' + id + 'l">' + esc(q) + '</span><span class="why">Why we ask: ' + esc(w) + '</span><textarea class="ans" id="' + id + '" rows="1" placeholder="Answer" aria-labelledby="' + id + 'l">' + esc(store.get('ans:' + id)) + '</textarea></li>'; }).join('') + '</ol></section>').join('');
+document.getElementById('groups').addEventListener('input', (e) => { if (e.target.classList.contains('ans')) store.set('ans:' + e.target.id, e.target.value); });
+
+document.getElementById('legend').innerHTML = G.map((g) => '<button type="button" data-go="' + g.id + '"><span class="pin" aria-hidden="true">' + num(g.id) + '</span><span>' + esc(g.title.split(' · ')[0] === g.title ? g.title : g.title) + '</span></button>').join('');
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-go]'); if (!b) return;
+  const el = document.getElementById(b.dataset.go);
+  const g = G.find((x) => x.id === b.dataset.go);
+  if (g && TABS.some(([t]) => t === g.tab) && b.closest('.legend')) showTab(g.tab);
+  el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400);
+});
+
+function text(withAns){
+  return 'Cost Analysis widget · open questions\n\n' + G.map((g, gi) => (gi + 1) + '. ' + g.title + ' (' + g.st[1] + ')\n' + g.q.map(([q], qi) => {
+    const a = (document.getElementById(g.id + 'q' + (qi + 1)).value || '').trim();
+    return '   ' + (gi + 1) + '.' + (qi + 1) + ' ' + q + (withAns ? '\n        Answer: ' + (a || '-') : '');
+  }).join('\n')).join('\n\n');
+}
+function copy(withAns){
+  const t = text(withAns), msg = document.getElementById('copied');
+  const fallback = () => { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); msg.textContent = 'Press Cmd/Ctrl + C to copy the selected text.'; setTimeout(() => ta.remove(), 8000); };
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => { msg.textContent = 'Copied ' + G.reduce((s, g) => s + g.q.length, 0) + ' questions.'; }, fallback); else fallback();
+}
+document.getElementById('copy').addEventListener('click', () => copy(true));
+document.getElementById('copyq').addEventListener('click', () => copy(false));
+</script>

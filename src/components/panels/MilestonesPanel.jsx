@@ -77,6 +77,12 @@ function MilestonesPanel({ costing, summary, ms }) {
                   )}
                 </tr>
               ))}
+              {editable && m.pct < 100 && (
+                <tr className="ca-ms-add"><td colSpan={5}>
+                  <button type="button" className="ca-mini" onClick={add}>+ Add milestone</button>
+                  <span className="ca-muted">{Math.round((100 - m.pct) * 100) / 100}% is not covered yet; the new milestone starts with it.</span>
+                </td></tr>
+              )}
               <tr className="ca-total last">
                 <td>Total</td>
                 <td className="n"><span className={'ca-pill ' + (m.pct === 100 ? 'ok' : 'bad')}>{m.pct === 100 ? '100% ✓' : m.pct + '%'}</span></td>

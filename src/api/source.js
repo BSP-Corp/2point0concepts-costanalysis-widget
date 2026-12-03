@@ -89,7 +89,8 @@ function live(apiKey, data) {
 
 export function getCostAnalysis(params) {
   return cached('bundle:' + params.quo_id, () => (DATA_SOURCE === 'static'
-    ? Promise.resolve({ ...BUNDLE, costing: { ...BUNDLE.costing, quotes: BUNDLE.costing.quotes.map((q) => ({ ...q })) } })   // fresh object per read, like Creator
+    ? Promise.resolve({ ...BUNDLE, costing: { ...BUNDLE.costing, quotes: BUNDLE.costing.quotes.map((q) => ({ ...q })),   // fresh object per read, like Creator
+      ...(BUNDLE.costing.versions.some((v) => String(v.id) === String(params.quo_id)) ? { currentVersionId: String(params.quo_id) } : {}) } })   // opened on that version
     : live('bundle', { ID: params.quo_id })));
 }
 
@@ -250,4 +251,14 @@ export function openCrmDeal(crmDealId) {
 // Home: Project Search Dashboard of the Project Widget.
 export function goHome() {
   navigateParent('#Page:' + HOME_PAGE);
+}
+
+// Terms & Conditions (Custom API Widget_Terms → Widget.terms): every Terms_Lines / template field, independent of report columns. Never cached.
+export function getTerms(estimateId, action) {
+  if (DATA_SOURCE === 'static') return import('./records.js').then((m) => m.getTermsTemplate()).then((t) => ({ status: 'success', source: 'template', id: '', notes: t.payment_Terms_Notes, intro: t.Payment_Terms_Introduction, rows: t.Payment_Terms_Input_Template }));
+  return live('terms', { ID: String(estimateId), action: action || 'get' });
+}
+export function saveTerms(estimateId, body) {
+  if (DATA_SOURCE === 'static') return Promise.resolve({ status: 'success', id: 'S1' });
+  return live('terms', { ID: String(estimateId), action: 'save', ...body });
 }

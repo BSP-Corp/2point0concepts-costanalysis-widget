@@ -1,0 +1,138 @@
+map Widget.terms(string quo_data)
+{
+	// Terms & Conditions for the Cost Analysis widget (Custom API Widget_Terms, POST; form Terms_and_Conditions (renamed from Payment_Terms), param quo_data).
+	// {"ID":"<Estimate ID>","action":"get"}  → the Estimate's Terms_and_Conditions record (all Terms_Lines fields), else the Developer_Parameters template
+	// {"ID":"<Estimate ID>","action":"template"} → always the Developer_Parameters template (Reset to template)
+	// {"ID":"<Estimate ID>","action":"save","notes","intro","rows":[{Name,Type_field,Party,Label,Description,Sort}],"combined":"<text>"}
+	//    → creates / replaces the Terms_and_Conditions record and writes the combined text to Estimate.Terms_and_Conditions
+	response = Map();
+	try
+	{
+		data = Map();
+		if(quo_data != null && quo_data.trim() != "")
+		{
+			data = quo_data.trim().toMap();
+		}
+		est_id = ifnull(data.get("ID"),"").toString().trim();
+		action = ifnull(data.get("action"),"get").toString().trim();
+		if(est_id == "" || !est_id.isNumber())
+		{
+			return {"status":"error","code":"INVALID","message":"Estimate ID is required"};
+		}
+		est = Estimate[ID == est_id.toLong()];
+		if(est.count() == 0)
+		{
+			return {"status":"error","code":"NOT_FOUND","message":"Estimate not found"};
+		}
+		if(action == "save")
+		{
+			// Update in place: existing rows (matched by ID) are updated, removed rows deleted, new rows added.
+			incoming = Map();
+			newRows = List();
+			for each  m in ifnull(data.get("rows"),List())
+			{
+				rid = ifnull(m.get("ID"),"").toString();
+				if(rid != "")
+				{
+					incoming.put(rid,m);
+				}
+				else
+				{
+					newRows.add(m);
+				}
+			}
+			pt = Terms_and_Conditions[Estimate == est_id.toLong()];
+			if(pt.count() == 0)
+			{
+				pt_id = insert into Terms_and_Conditions
+				[
+					Added_User=zoho.loginuser
+					Estimate=est_id.toLong()
+					Notes=ifnull(data.get("notes"),"")
+					Introduction=ifnull(data.get("intro"),"")
+				];
+				pt = Terms_and_Conditions[ID == pt_id];
+			}
+			pt.Notes=ifnull(data.get("notes"),"");
+			pt.Introduction=ifnull(data.get("intro"),"");
+			toDelete = List();
+			for each  row in pt.Terms_Lines
+			{
+				m = incoming.get(row.ID.toString());
+				if(m == null)
+				{
+					toDelete.add(row);
+				}
+				else
+				{
+					row.Name=ifnull(m.get("Name"),"");
+					row.Type_field=ifnull(m.get("Type_field"),"Item");
+					row.Party=ifnull(m.get("Party"),"");
+					row.Label=ifnull(m.get("Label"),"");
+					row.Description=ifnull(m.get("Description"),"");
+					row.Sort=ifnull(m.get("Sort"),0).toDecimal();
+				}
+			}
+			for each  row in toDelete
+			{
+				pt.Terms_Lines.delete(row);
+			}
+			for each  m in newRows
+			{
+				r = Terms_and_Conditions.Terms_Lines();
+				r.Name=ifnull(m.get("Name"),"");
+				r.Type_field=ifnull(m.get("Type_field"),"Item");
+				if(ifnull(m.get("Party"),"") != "")
+				{
+					r.Party=m.get("Party");
+				}
+				r.Label=ifnull(m.get("Label"),"");
+				r.Description=ifnull(m.get("Description"),"");
+				r.Sort=ifnull(m.get("Sort"),0).toDecimal();
+				pt.Terms_Lines.insert(r);
+			}
+			pt_id = pt.ID;
+			est.Terms_and_Conditions=ifnull(data.get("combined"),"");
+			response = {"status":"success","id":pt_id.toString()};
+		}
+		else
+		{
+			rows = List();
+			source = "template";
+			notes = "";
+			intro = "";
+			recId = "";
+			pt = Terms_and_Conditions[Estimate == est_id.toLong()];
+			if(action == "get" && pt.count() > 0)
+			{
+				source = "estimate";
+				recId = pt.ID.toString();
+				notes = ifnull(pt.Notes,"");
+				intro = ifnull(pt.Introduction,"");
+				for each  s in pt.Terms_Lines
+				{
+					rows.add({"ID":s.ID.toString(),"Name":ifnull(s.Name,""),"Type_field":ifnull(s.Type_field,""),"Party":ifnull(s.Party,""),"Label":ifnull(s.Label,""),"Description":ifnull(s.Description,""),"Sort":ifnull(s.Sort,0)});
+				}
+			}
+			else
+			{
+				for each  tpl in Developer_Parameters[ID != 0]
+				{
+					notes = ifnull(tpl.payment_Terms_Notes,"");
+					intro = ifnull(tpl.Payment_Terms_Introduction,"");
+					for each  t in tpl.Payment_Terms_Input_Template
+					{
+						rows.add({"Name":ifnull(t.Name,""),"Type_field":ifnull(t.Type_field,""),"Party":ifnull(t.Party,""),"Label":ifnull(t.Label,""),"Description":ifnull(t.Description,""),"Sort":ifnull(t.Sort,0)});
+					}
+					break;
+				}
+			}
+			response = {"status":"success","source":source,"id":recId,"notes":notes,"intro":intro,"rows":rows};
+		}
+	}
+	catch (e)
+	{
+		response = {"status":"error","code":"EXCEPTION","message":e.toString()};
+	}
+	return response;
+}

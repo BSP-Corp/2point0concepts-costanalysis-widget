@@ -89,7 +89,7 @@ function Proposals({ costing, deal, context, summary, selectedVersionId, onSelec
                   <td><button type="button" className={'ca-vname' + (sel ? ' on' : '')} aria-pressed={sel} onClick={() => onSelectVersion(q.versionId)}>{name}</button></td>
                   <td><span className="ca-dls">
                     <Dl label="Quote" title={'Download ' + q.quoteNumber + ' as PDF'} run={() => onDownloadQuote(q)} />
-                    {sel && onDownloadBoq && <Dl label="BOQ" title={r.boq ? 'Download the unpriced BOQ' : 'Complete the BOQ first'} disabled={!r.boq} run={onDownloadBoq} />}
+                    {onDownloadBoq && <Dl label="BOQ" title={'Download the unpriced BOQ of ' + (v ? versionNameOf(v) : 'V' + q.version)} run={() => onDownloadBoq(q.versionId)} />}
                   </span></td>
                   <td className="ca-muted">{dateTime(q.createdAt)}</td>
                   <td className="ca-muted">{q.expiryDate ? date(q.expiryDate) : '—'}</td>
