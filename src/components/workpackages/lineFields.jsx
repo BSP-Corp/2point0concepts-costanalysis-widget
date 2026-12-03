@@ -178,7 +178,10 @@ export function useLineFields(l, onEdit, onPatch, tried) {
   const modelOpts = [...new Set([...(d.models || []), ...(String(l.model || '').trim() ? [String(l.model).trim()] : [])])].map((x) => ({ value: x, label: x }));
   // A selected item must be listed for the quote's country: once the item list for the brand is known, drop an item that is not in it.
   const skuId = ids.sku || l.productId || '';
-  const notListed = state.status === 'ready' && !!brandVal && !!skuId && !(d.skus || []).some((x) => String(x.ID) === String(skuId));
+  // Only the country check may drop an item: while a Model filter is applied (d.selected.model) the list holds only that Model's
+  // SKUs, so an item missing from it is NOT removed (that cleared SKU, Model, description, UoM and cost of saved lines).
+  const modelFiltered = !!(d.selected && d.selected.model);
+  const notListed = state.status === 'ready' && !modelFiltered && !!brandVal && !!skuId && !(d.skus || []).some((x) => String(x.ID) === String(skuId));
   useEffect(() => { if (notListed) onPatch(l.id, { ...clearedProduct(l), countryCleared: true, ids: { sku: '', uom: '' } }); }, [notListed]);   // eslint-disable-line react-hooks/exhaustive-deps
   const pickLookup = (field, list) => (value) => onPatch(l.id, { [field]: nameIn(list, value), ids: { [field]: value } });
   const failed = state.status === 'error';

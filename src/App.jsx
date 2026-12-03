@@ -237,9 +237,11 @@ export default function App({ Layout }) {
   const taxRate = bundle ? entityTaxRate(bundle.context) : 0;
   // Approved version: strictly read-only (line items, AV packages, scopes). Its Project (Accepted_Estimate) opens with View Project.
   const approvedQuote = bundle ? bundle.costing.quotes.find((q) => q.versionId === versionId && isApprovedStatus(q.status)) : null;
-  const versionApproved = !!approvedQuote;
+  // Once ANY version of the quote is accepted, the whole quote is read-only (every version, every tab); only Duplicate stays.
+  const acceptedQuote = bundle ? bundle.costing.quotes.find((q) => isApprovedStatus(q.status)) : null;
+  const versionApproved = !!approvedQuote || !!acceptedQuote;
   setRecordsEstimate(versionId, bundle && bundle.context.user && bundle.context.user.name);
-  const approvedProjectId = approvedQuote && approvedQuote.projectId ? String(approvedQuote.projectId) : '';
+  const approvedProjectId = acceptedQuote && acceptedQuote.projectId ? String(acceptedQuote.projectId) : '';
   const lockedRef = useRef(false);
   lockedRef.current = versionApproved;
   const wpsView = useMemo(() => {
@@ -669,7 +671,7 @@ export default function App({ Layout }) {
               costing={proposalsCosting} deal={deal} context={context} summary={summary}
               selectedVersionId={versionId} onSelectVersion={selectVersion}
               onDownloadQuote={downloadQuote} onChangeQuoteStatus={changeQuoteStatus} statusBusy={statusBusy} onGenerateQuote={generateQuote} onDownloadBoq={downloadBoq}
-              onOpenProject={backToProject}
+              onOpenProject={backToProject} locked={versionApproved}
             />
           </div>
 
@@ -714,7 +716,7 @@ export default function App({ Layout }) {
           nextVersionName={'V.' + (Math.max(0, ...costing.versions.map((v) => Number(v.version) || 0)) + 1)}
           changes={changes} busy={saving} error={saveError} canDuplicate={!!wpsView}
           onSave={saveChanges} onDiscard={discardChanges} onDuplicate={openDuplicate}
-          locked={versionApproved} onViewProject={approvedProjectId ? () => backToProject(approvedProjectId) : undefined}
+          locked={versionApproved} lockedBy={acceptedQuote && !approvedQuote ? versionNameOf(bundle.costing.versions.find((v) => v.id === acceptedQuote.versionId) || { version: acceptedQuote.version }) : ''} onViewProject={approvedProjectId ? () => backToProject(approvedProjectId) : undefined}
         />
         {overlays}
       </div>

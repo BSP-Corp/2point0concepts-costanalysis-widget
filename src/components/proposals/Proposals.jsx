@@ -28,7 +28,7 @@ function Dl({ label, title, run, disabled }) {
 /* Proposals (ops-app-ux DealHeader): one row per quote version — Version · Downloads · Date · Expiry · Total · Status.
    The selected version is highlighted; its status list is the Creator Quotation statuses (Approve / Decline ask first).
    A version without a saved quote offers Generate Quote (BOQ, Milestones and Scope must be ready; deal owner only). */
-function Proposals({ costing, deal, context, summary, selectedVersionId, onSelectVersion, onDownloadQuote, onChangeQuoteStatus, statusBusy, onGenerateQuote, onDownloadBoq, onOpenProject }) {
+function Proposals({ costing, deal, context, summary, selectedVersionId, onSelectVersion, onDownloadQuote, onChangeQuoteStatus, statusBusy, onGenerateQuote, onDownloadBoq, onOpenProject, locked }) {
   const money = useMoney();
   const r = costing.readiness;
   const quotes = [...costing.quotes].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -41,7 +41,7 @@ function Proposals({ costing, deal, context, summary, selectedVersionId, onSelec
   const selectedQuote = quotes.find((q) => q.versionId === selectedVersionId);
   const missing = READY.filter(([k]) => !r[k]).map(([, n]) => n);
   const isOwner = !context || context.isDealOwner !== false;
-  const canGenerate = !missing.length && isOwner && !generating;
+  const canGenerate = !missing.length && isOwner && !generating && !locked;   // locked: a version of this quote is accepted
   const generate = () => {
     setGenerating(true); setGenError('');
     Promise.resolve().then(onGenerateQuote)
@@ -61,7 +61,7 @@ function Proposals({ costing, deal, context, summary, selectedVersionId, onSelec
         <h2 id="ca-prop-h">Proposals</h2>
         {missing.length > 0 && <span className="ca-muted">To generate, complete: {missing.join(', ')}</span>}
         {!isOwner && <span className="ca-muted">Only {deal.owner || 'the deal owner'} can generate the quote.</span>}
-        {!selectedQuote && (
+        {!selectedQuote && !locked && (
           <button type="button" className="ca-btn primary sm push" disabled={!canGenerate} aria-busy={generating} onClick={generate}
             title={missing.length ? 'Complete first: ' + missing.join(', ') : !isOwner ? 'Only the deal owner can generate the quote' : 'Generate the quotation PDF'}>
             {generating ? <span className="spinner" aria-hidden="true" /> : <Icon name="file" size={12} />}Generate Quote

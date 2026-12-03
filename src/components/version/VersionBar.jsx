@@ -5,11 +5,11 @@ import Icon from '../common/Icon.jsx';
    Update Changes → opens the save choice: "update" (into the selected quote) or "create" (next version of the same Deal)
    Duplicate → opens the Duplicate popup (new quotation against a chosen Deal). No change → no Update Changes. */
 // locked: the selected version is approved — read-only (Duplicate stays available: it creates a new quotation).
-function VersionBar({ versionName, nextVersionName, changes, busy, error, canDuplicate, onSave, onDiscard, onDuplicate, locked, onViewProject }) {
+function VersionBar({ versionName, nextVersionName, changes, busy, error, canDuplicate, onSave, onDiscard, onDuplicate, locked, lockedBy, onViewProject }) {
   if (!canDuplicate) return null;
   const n = locked ? 0 : changes ? changes.count : 0;
   const sub = error
-    || (locked ? versionName + ' is approved and is read-only. Duplicate it to start a new quotation.'
+    || (locked ? (lockedBy ? lockedBy + ' of this quote is accepted, so every version is read-only. Duplicate to start a new quotation.' : versionName + ' is approved and is read-only. Duplicate it to start a new quotation.')
       : n === 0 ? 'No unsaved changes on ' + versionName + '.'
         : 'Update Changes lets you update ' + versionName + ' or save as ' + nextVersionName + '.');
   return (
