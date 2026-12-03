@@ -2131,3 +2131,12 @@ html,body{background:#f6f7fa}
 .app.ca .lg-scroll::-webkit-scrollbar,.app.ca .ca-scroll::-webkit-scrollbar,.app.ca .scroll::-webkit-scrollbar{height:8px}
 .app.ca .lg-scroll::-webkit-scrollbar-thumb,.app.ca .ca-scroll::-webkit-scrollbar-thumb,.app.ca .scroll::-webkit-scrollbar-thumb{background:#c5cbd6;border-radius:8px}
 .app.ca .lg-scroll::-webkit-scrollbar-track,.app.ca .ca-scroll::-webkit-scrollbar-track,.app.ca .scroll::-webkit-scrollbar-track{background:transparent}
+/* Compact grid: keep room for the buttons inside a field (SKU ×, vendor ×, dropdown caret, currency suffix) so text never runs under them */
+.app.ca .lg-c.is-live .sku-input{padding-right:24px!important}
+.app.ca .lg-c.is-live .vendor-input.has-clear{padding-right:42px!important}
+.app.ca .lg-c.is-live .vendor-input{padding-right:22px}
+.app.ca .lg-c.is-live .lookup-trigger{padding-right:18px!important}
+.app.ca .lg-c.is-live .money-field .cell-input{padding-right:36px!important}
+.app.ca .lg-c.is-live .sku-clear,.app.ca .lg-c.is-live .vendor-clear{width:16px;height:16px;font-size:11px;line-height:16px}
+.app.ca .lg-c.is-live .sku-clear{right:4px}
+.app.ca .lg-c.is-live .sku-input,.app.ca .lg-c.is-live .vendor-input,.app.ca .lg-c.is-live .lookup-text{text-overflow:ellipsis;overflow:hidden}
