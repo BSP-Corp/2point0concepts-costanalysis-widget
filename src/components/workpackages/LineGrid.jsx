@@ -36,7 +36,10 @@ const COLS = [
 const DEFAULT_HIDDEN = ['ext'];
 const TOTAL_COLS = COLS.length;   // toggleable columns (WP and Edit always show)
 const HIDE_KEY = 'ca.lineGrid.hidden';
-const readHidden = () => { try { const v = localStorage.getItem(HIDE_KEY); return v ? JSON.parse(v) : DEFAULT_HIDDEN; } catch (e) { return DEFAULT_HIDDEN; } };
+// Columns needed to add / pick a line can never be hidden (a hidden Category blocks Type, Brand, Model and SKU).
+const LOCKED = ['vendor', 'category', 'type', 'brand', 'model', 'sku', 'description', 'uom', 'qty', 'unitCost', 'unitPrice'];
+const unlock = (h) => (Array.isArray(h) ? h : DEFAULT_HIDDEN).filter((k) => !LOCKED.includes(k));
+const readHidden = () => { try { const v = localStorage.getItem(HIDE_KEY); return unlock(v ? JSON.parse(v) : DEFAULT_HIDDEN); } catch (e) { return DEFAULT_HIDDEN; } };
 
 // One cell as shown when the row is not being edited.
 function ShowCell({ c, l, m, money }) {
@@ -186,7 +189,7 @@ function ColumnsMenu({ hidden, setHidden }) {
       {open && (
         <span className="lg-cols-pop" role="menu">
           {COLS.map((c) => (
-            <label key={c.key} className="lg-cols-opt"><input type="checkbox" checked={!hidden.includes(c.key)} onChange={() => flip(c.key)} />{c.label}</label>
+            <label key={c.key} className="lg-cols-opt"><input type="checkbox" checked={!hidden.includes(c.key)} disabled={LOCKED.includes(c.key)} onChange={() => flip(c.key)} />{c.label}</label>
           ))}
           {hidden.length > 0 && <button type="button" className="link-retry" onClick={() => setHidden([])}>Show all</button>}
         </span>
@@ -198,7 +201,7 @@ function ColumnsMenu({ hidden, setHidden }) {
 function LineGrid({ groups, flash, readOnly, newPackage, onAddLine, onEditLine, onPatchLine, onRemoveLine, onCancelEdit, onRenamePackage, onRemovePackage }) {
   const money = useMoney();
   const [hidden, setHiddenState] = useState(readHidden);
-  const setHidden = (fn) => setHiddenState((h) => { const next = fn(h); try { localStorage.setItem(HIDE_KEY, JSON.stringify(next)); } catch (e) { /* not kept */ } return next; });
+  const setHidden = (fn) => setHiddenState((h) => { const next = unlock(fn(h)); try { localStorage.setItem(HIDE_KEY, JSON.stringify(next)); } catch (e) { /* not kept */ } return next; });
   const cols = COLS.filter((c) => !hidden.includes(c.key));
   const [closed, setClosed] = useState({});
   const allClosed = groups.length > 0 && groups.every((g) => closed[g.wp.id]);
