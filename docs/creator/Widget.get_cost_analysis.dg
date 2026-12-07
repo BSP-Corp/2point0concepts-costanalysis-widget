@@ -142,7 +142,7 @@ map Widget.get_cost_analysis(string quo_data)
 				{
 					try
 					{
-						crmDeal = zoho.crm.getRecordById("Deals",crmDealId.toLong(),Map(),"crm");
+						crmDeal = zoho.crm.getRecordById("Deals",crmDealId.toLong(),Map(),"z_crm");
 						if(crmDeal != null && crmDeal.get("id") != null)
 						{
 							if(ifnull(crmDeal.get("Deal_Name"),"") != "")

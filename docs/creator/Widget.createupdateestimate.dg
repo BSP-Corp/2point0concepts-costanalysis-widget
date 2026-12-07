@@ -483,7 +483,7 @@ map Widget.createupdateestimate(string response)
                 {
                     duplicateData = estimateData.get("duplicate");
                     dealId = duplicateData.get("deal_id").toString();
-                    crmDeal = zoho.crm.getRecordById("Deals",dealId.toLong(),Map(),"crm");
+                    crmDeal = zoho.crm.getRecordById("Deals",dealId.toLong(),Map(),"z_crm");
                     accountId = null;
                     contactId = null;
                     dealStage = ifnull(crmDeal.get("Stage"),"");

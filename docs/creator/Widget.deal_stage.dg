@@ -27,11 +27,11 @@ map Widget.deal_stage(string quo_data)
 				crmDeals = List();
 				if(searchText == "")
 				{
-					crmDeals = zoho.crm.getRecords("Deals",1,25,Map(),"crm");
+					crmDeals = zoho.crm.getRecords("Deals",1,25,Map(),"z_crm");
 				}
 				else
 				{
-					crmDeals = zoho.crm.searchRecords("Deals","(Deal_Name:starts_with:" + searchText + ")",1,25,Map(),"crm");
+					crmDeals = zoho.crm.searchRecords("Deals","(Deal_Name:starts_with:" + searchText + ")",1,25,Map(),"z_crm");
 				}
 				dealList = List();
 				for each  crmDeal in crmDeals
@@ -109,7 +109,7 @@ map Widget.deal_stage(string quo_data)
 					{
 						update_map = Map();
 						update_map.put("Stage",new_stage);
-						crm_resp = zoho.crm.updateRecord("Deals",crm_id.toLong(),update_map,Map(),"crm");
+						crm_resp = zoho.crm.updateRecord("Deals",crm_id.toLong(),update_map,Map(),"z_crm");
 						if(crm_resp != null && crm_resp.get("id") != null)
 						{
 							estimate.Deal_Stage=new_stage;

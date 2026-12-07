@@ -75,7 +75,11 @@ function live(apiKey, data) {
       if (!o || o.status !== 'success') {
         trace('error response', { response: r });
         if (o && o.status === 'error') {
-          const err = new Error(api.name + ': ' + (o.code ? o.code + ' · ' : '') + (o.message || 'error'));
+          const raw = String(o.message || '');
+          // Raw Deluge errors ("Error at line : 0, Invalid Connection") are never shown to users as-is.
+          const plain = /invalid connection/i.test(raw) ? 'Could not reach Zoho CRM right now. Please try again in a moment; if it keeps happening, contact your admin (CRM connection).'
+            : /^Error at line/i.test(raw) ? 'Something went wrong while processing this request. Please try again; if it keeps happening, contact your admin.' : '';
+          const err = new Error(plain || (api.name + ': ' + (o.code ? o.code + ' · ' : '') + (raw || 'error')));
           err.code = o.code || 'ERROR';            // e.g. NOT_FOUND — lets the UI pick a user-friendly message
           err.response = r;
           throw err;
