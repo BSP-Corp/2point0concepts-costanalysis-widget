@@ -51,6 +51,7 @@ map Widget.deal_stage(string quo_data)
 			else
 			{
 				stages = List();
+				stageActual = Map();
 				fields_resp = invokeurl
 				[
 					url :"https://www.zohoapis.com/crm/v2/settings/fields?module=deals"
@@ -68,6 +69,8 @@ map Widget.deal_stage(string quo_data)
 								stage_name = ifnull(pv.get("display_value"),pv.get("actual_value"));
 								if(stage_name != null && !stages.contains(stage_name))
 								{
+									// CRM accepts the picklist's actual value; the widget shows the display value
+									stageActual.put(stage_name,ifnull(pv.get("actual_value"),stage_name));
 									stages.add(stage_name);
 								}
 							}
@@ -78,7 +81,7 @@ map Widget.deal_stage(string quo_data)
 				{
 					if(stages.size() == 0)
 					{
-						response = {"status":"error","code":"CRM_STAGES","message":"CRM stages could not be read. Add the scope ZohoCRM.settings.fields.READ to the connection crm."};
+						response = {"status":"error","code":"CRM_STAGES","message":"CRM stages could not be read. Add the scope ZohoCRM.settings.fields.READ to the connection z_crm."};
 					}
 					else
 					{
@@ -108,7 +111,7 @@ map Widget.deal_stage(string quo_data)
 					else
 					{
 						update_map = Map();
-						update_map.put("Stage",new_stage);
+						update_map.put("Stage",ifnull(stageActual.get(new_stage),new_stage));
 						crm_resp = zoho.crm.updateRecord("Deals",crm_id.toLong(),update_map,Map(),"z_crm");
 						if(crm_resp != null && crm_resp.get("id") != null)
 						{
@@ -117,7 +120,8 @@ map Widget.deal_stage(string quo_data)
 						}
 						else
 						{
-							response = {"status":"error","code":"CRM_UPDATE","message":"CRM did not accept the update: " + crm_resp};
+							response = {"status":"error","code":"CRM_UPDATE","message":"Zoho CRM did not accept the stage change. Please try again; if it keeps happening, contact your admin."};
+							thisapp.Creator.log_addition(zoho.loginuser,"Widget.deal_stage",update_map.toString(),ifnull(crm_resp,"").toString(),crm_id,"");
 						}
 					}
 				}

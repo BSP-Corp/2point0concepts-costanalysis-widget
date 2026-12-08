@@ -1,0 +1,68 @@
+void Estimate.Create_Quotation(string deal_id)
+{
+	deal_id = ifnull(deal_id,"").trim();
+	if(deal_id == "")
+	{
+		info "Deal ID is missing.";
+		return;
+	}
+	// 1. Read the deal from CRM
+	deal_data = zoho.crm.getRecordById("Deals",deal_id.toLong(),Map(),"z_crm");
+	if(deal_data == null || deal_data.get("id") == null)
+	{
+		info "Deal not found in CRM.";
+		return;
+	}
+	// 2. Quote already created for this deal?
+	if(ifnull(deal_data.get("Quote_ID"),"").toString() != "")
+	{
+		info "Quote is already generated, please use view quote for any updates.";
+		return;
+	}
+	// 3. Estimate data
+	est_map = Map();
+	est_map.put("Deals",deal_data.get("id"));
+	if(deal_data.get("Account_Name") != null)
+	{
+		est_map.put("Accounts",deal_data.get("Account_Name").get("id"));
+	}
+	if(deal_data.get("Contact_Name") != null)
+	{
+		est_map.put("Contacts",deal_data.get("Contact_Name").get("id"));
+	}
+	est_map.put("Date_field",zoho.currentdate.toString("dd-MMM-yyyy"));
+	est_map.put("Project_Reference",deal_data.get("Project_Reference"));
+	est_map.put("Deal_Stage",deal_data.get("Stage"));
+	est_map.put("Country_Name",deal_data.get("Country"));
+	if(deal_data.get("Owner") != null)
+	{
+		est_map.put("Deal_Owner",deal_data.get("Owner").get("name"));
+	}
+	payload = Map();
+	payload.put("data",est_map);
+	// 4. Create the estimate through the Creator API (form workflows run)
+	create_res = invokeurl
+	[
+		url :"https://www.zohoapis.com/creator/v2.1/data/2point0concepts/point0concepts/form/Estimate"
+		type :POST
+		parameters:payload.toString()
+		headers:{"environment":thisapp.environment.linkname}
+		connection:"zoho_creator"
+	];
+	info create_res;
+	if(create_res.get("code").toString() == "3000")
+	{
+		new_quote_id = create_res.get("data").get("ID").toString();
+		// 5. Save the quote ID on the CRM deal
+		update_map = Map();
+		update_map.put("Quote_ID",new_quote_id);
+		zoho.crm.updateRecord("Deals",deal_id.toLong(),update_map,Map(),"z_crm");
+		// 6. Open the cost analysis page
+		openUrl("#Page:Cost_Analysis_Page?quo_id=" + new_quote_id + "&act_ion=update","new window");
+	}
+	else
+	{
+		info "Please contact administrator.";
+		thisapp.Creator.log_addition(zoho.loginuser,"Estimate.Create_Quotation",payload.toString(),create_res.toString(),deal_id,"https://creator.zoho.com/appbuilder/2point0concepts/point0concepts/customFunction/Estimate.Create_Quotation/edit");
+	}
+}

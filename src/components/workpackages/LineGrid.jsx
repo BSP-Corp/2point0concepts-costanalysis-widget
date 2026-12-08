@@ -181,13 +181,29 @@ function ColumnsMenu({ hidden, setHidden }) {
     return () => document.removeEventListener('mousedown', onDoc);
   }, [open]);
   const flip = (k) => setHidden((h) => (h.includes(k) ? h.filter((x) => x !== k) : [...h, k]));
+  // The list is placed on the screen (position fixed), so the panel never cuts it off; it opens upward when
+  // there is more room above, and scrolls inside when the screen is short.
+  const [pos, setPos] = useState(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const place = () => {
+      const b = box.current && box.current.firstChild; if (!b) return;
+      const r = b.getBoundingClientRect(); const vh = window.innerHeight; const below = vh - r.bottom - 12; const above = r.top - 12;
+      const up = below < 260 && above > below;
+      setPos({ position: 'fixed', right: Math.max(8, window.innerWidth - r.right), maxHeight: Math.max(160, (up ? above : below) - 6),
+        ...(up ? { bottom: vh - r.top + 6, top: 'auto' } : { top: r.bottom + 6 }) });
+    };
+    place();
+    window.addEventListener('resize', place); window.addEventListener('scroll', place, true);
+    return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
+  }, [open]);
   return (
     <span className="lg-cols" ref={box}>
       <button type="button" className="lg-head-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         Columns · {TOTAL_COLS - hidden.length}/{TOTAL_COLS}<Icon name="chevron" size={13} />
       </button>
       {open && (
-        <span className="lg-cols-pop" role="menu">
+        <span className="lg-cols-pop" role="menu" style={pos || undefined}>
           {COLS.map((c) => (
             <label key={c.key} className="lg-cols-opt"><input type="checkbox" checked={!hidden.includes(c.key)} disabled={LOCKED.includes(c.key)} onChange={() => flip(c.key)} />{c.label}</label>
           ))}

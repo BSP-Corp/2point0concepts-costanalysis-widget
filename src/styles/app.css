@@ -2126,7 +2126,9 @@ html,body{background:#f6f7fa}
 .tc-o-sub{color:#3940a6;font-size:11px}
 /* Wide tables: never cut to the frame height (Creator iframes are short) — the page scrolls vertically, the table only
    horizontally, and the scrollbar gets its own space below the last row instead of covering it. */
-.app.ca .lg-scroll{max-height:none;overflow-x:auto;overflow-y:visible}
+/* Grid scrolls inside its own box (both scrollbars always reachable, header row stays on top); bottom padding keeps the scrollbar off the last row */
+.app.ca .lg-scroll{max-height:max(360px,calc(100vh - 220px));overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.lg-cols-pop{z-index:1000}
 .app.ca .lg-scroll,.app.ca .ca-scroll,.app.ca .scroll,.app.ca .wl-list{padding-bottom:12px;scrollbar-gutter:stable}
 .app.ca .lg-scroll::-webkit-scrollbar,.app.ca .ca-scroll::-webkit-scrollbar,.app.ca .scroll::-webkit-scrollbar{height:8px}
 .app.ca .lg-scroll::-webkit-scrollbar-thumb,.app.ca .ca-scroll::-webkit-scrollbar-thumb,.app.ca .scroll::-webkit-scrollbar-thumb{background:#c5cbd6;border-radius:8px}
