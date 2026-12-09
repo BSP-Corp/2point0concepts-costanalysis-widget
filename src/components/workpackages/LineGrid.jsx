@@ -147,8 +147,10 @@ function Group({ g, cols, span, closed, onToggle, money, liveId, focusCol, flash
             aria-label="Show or hide lines" title={closed ? 'Show the line items' : 'Hide the line items'}><Icon name="chevron" size={12} /></button>
           {!readOnly && <button type="button" className="lg-btn" onClick={() => onAdd(wp)}>+ Add line</button>}
           <button type="button" className={'lg-scope' + (scopeOpen ? ' on' : '')} onClick={() => setScopeOpen((v) => !v)} title="Open the scope of work for this package"><Icon name="file" size={10} />Scope of Work</button>
-          {!readOnly && wp.isNew && !lines.some((l) => !l.isNew) && (
-            <button type="button" className="row-tool" onClick={() => onRemovePackage(wp.id)} title="Remove this new AV package" aria-label={'Remove AV package ' + wp.name}><Icon name="x" size={13} /></button>
+          {!readOnly && (
+            <button type="button" className="row-tool lg-remove-pkg" onClick={() => onRemovePackage(wp.id)}
+              title={lines.length ? 'Remove this AV package and its ' + lines.length + ' line item(s) (saved with Update Changes; Discard brings it back)' : 'Remove this AV package'}
+              aria-label={'Remove AV package ' + wp.name}><Icon name="x" size={13} /></button>
           )}
           {changed > 0 && <span className="wl-pending">{changed} unsaved</span>}
         </div>

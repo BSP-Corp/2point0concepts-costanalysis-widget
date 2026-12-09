@@ -12,13 +12,12 @@ const LIMIT = 5;   // lines shown before "Show all"
 const initials = (l) => String(l.brand || l.vendor || l.sku || l.description || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?';
 
 // Two clicks: the first asks, the second deletes (resets after 3 s).
+// One click deletes: the line goes to the unsaved changes (Update Changes saves it; Discard brings it back).
 export function DeleteButton({ label, onDelete }) {
-  const [ask, setAsk] = useState(false);
-  useEffect(() => { if (!ask) return undefined; const t = setTimeout(() => setAsk(false), 3000); return () => clearTimeout(t); }, [ask]);
   return (
-    <button type="button" className={'row-x' + (ask ? ' is-asking' : '')} onClick={(ev) => { ev.stopPropagation(); if (ask) onDelete(); else setAsk(true); }}
-      aria-label={(ask ? 'Confirm delete ' : 'Delete ') + label} title={ask ? 'Click again to delete' : 'Delete this line item'}>
-      <Icon name={ask ? 'check' : 'x'} size={14} />
+    <button type="button" className="row-x" onMouseDown={(ev) => ev.stopPropagation()} onClick={(ev) => { ev.stopPropagation(); onDelete(); }}
+      aria-label={'Delete ' + label} title="Delete this line item (Discard brings it back)">
+      <Icon name="x" size={14} />
     </button>
   );
 }

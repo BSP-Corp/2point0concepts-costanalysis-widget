@@ -242,6 +242,7 @@ export default function App({ Layout }) {
   const versionApproved = !!approvedQuote || !!acceptedQuote;
   setRecordsEstimate(versionId, bundle && bundle.context.user && bundle.context.user.name);
   const approvedProjectId = acceptedQuote && acceptedQuote.projectId ? String(acceptedQuote.projectId) : '';
+  const [gonePackages, setGonePackages] = useState({});   // saved AV packages removed (unsaved change), per version
   const lockedRef = useRef(false);
   lockedRef.current = versionApproved;
   const wpsView = useMemo(() => {
@@ -251,10 +252,12 @@ export default function App({ Layout }) {
     // The starting package stays while it holds new lines or a new name, also after another AV package is added.
     const first = versionId + '_WP_1';
     const keepFirst = !wps.workPackages.length && (!added.length || versionDrafts.some((l) => l.workPackageId === first) || !!versionRenames[first]);
+    const gone = gonePackages[versionId] || NONE;
     const base = (wps.workPackages.length ? wps.workPackages : keepFirst ? [{ id: first, code: 'AV01', name: 'General' }] : [])
+      .filter((w) => !gone.includes(w.id))
       .map((w) => (versionRenames[w.id] ? { ...w, name: versionRenames[w.id], renamedFrom: w.name } : w));
     return { ...wps, tax: { rate: taxRate }, workPackages: [...base, ...added], lines: [...lines, ...versionDrafts] };
-  }, [wps, taxRate, versionDrafts, versionEdits, versionRemoved, versionId, newPackages, versionRenames]);
+  }, [wps, taxRate, versionDrafts, versionEdits, versionRemoved, versionId, newPackages, versionRenames, gonePackages]);
   // Renamed packages that already have saved lines (a rename of an empty or new package is not a change on its own).
   const renamedPackages = useMemo(
     () => (wps ? Object.keys(versionRenames).filter((id) => wps.lines.some((l) => l.workPackageId === id)) : NONE),
@@ -323,10 +326,19 @@ export default function App({ Layout }) {
     setNewPackages((p) => ({ ...p, [versionId]: [...(p[versionId] || []), { id: versionId + '_WP_NEW_' + Date.now(), code, name: clean, isNew: true }] }));
     return '';
   }, [wpsView, versionId]);
+  // Remove an AV package: a new one is dropped; a saved one has all its lines deleted on save (a package exists only
+  // through its lines). Kept as unsaved changes, so Discard brings it back.
   const removePackage = useCallback((packageId) => {
+    if (lockedRef.current) return;
     setNewPackages((p) => ({ ...p, [versionId]: (p[versionId] || []).filter((w) => w.id !== packageId) }));
     setDrafts((d) => ({ ...d, [versionId]: (d[versionId] || []).filter((l) => l.workPackageId !== packageId) }));
-  }, [versionId]);
+    const saved = wps ? wps.lines.filter((l) => l.workPackageId === packageId).map((l) => l.id) : [];
+    if (saved.length) {
+      setRemoved((r) => ({ ...r, [versionId]: [...new Set([...(r[versionId] || []), ...saved])] }));
+      setEdits((e) => { const v = { ...(e[versionId] || {}) }; saved.forEach((id) => delete v[id]); return { ...e, [versionId]: v }; });
+    }
+    setGonePackages((g) => ({ ...g, [versionId]: [...new Set([...(g[versionId] || []), packageId])] }));
+  }, [versionId, wps]);
   // Rename an AV package: the new name is written to the Work_Package of all its Cost Line Items on save.
   const renamePackage = useCallback((packageId, name) => {
     if (lockedRef.current) return VERSION_MSG.approved;
@@ -385,6 +397,7 @@ export default function App({ Layout }) {
     setEdits((e) => ({ ...e, [versionId]: {} }));
     setRemoved((r) => ({ ...r, [versionId]: [] }));
     setNewPackages((p) => ({ ...p, [versionId]: [] }));
+    setGonePackages((g) => ({ ...g, [versionId]: [] }));
     setRenames((r) => ({ ...r, [versionId]: {} }));
   }, [versionId]);
 
@@ -405,7 +418,7 @@ export default function App({ Layout }) {
         if (!ids.has(target) && nextVersionId) throw new Error('Saved version ' + target + ' not returned by Creator yet');
         setRaw(b);
         setVersionId(ids.has(target) ? target : b.costing.currentVersionId);
-        setDrafts({}); setEdits({}); setRemoved({}); setNewPackages({}); setRenames({});
+        setDrafts({}); setEdits({}); setRemoved({}); setNewPackages({}); setRenames({}); setGonePackages({});
         setScopeEdits({}); setScopeReset((n) => n + 1); setMsEdits(null);
         setReloadKey((k) => k + 1);
         setSaving('');
