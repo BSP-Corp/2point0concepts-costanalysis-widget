@@ -51,7 +51,6 @@ map Widget.deal_stage(string quo_data)
 			else
 			{
 				stages = List();
-				stageActual = Map();
 				fields_resp = invokeurl
 				[
 					url :"https://www.zohoapis.com/crm/v2/settings/fields?module=deals"
@@ -69,8 +68,6 @@ map Widget.deal_stage(string quo_data)
 								stage_name = ifnull(pv.get("display_value"),pv.get("actual_value"));
 								if(stage_name != null && !stages.contains(stage_name))
 								{
-									// CRM accepts the picklist's actual value; the widget shows the display value
-									stageActual.put(stage_name,ifnull(pv.get("actual_value"),stage_name));
 									stages.add(stage_name);
 								}
 							}
@@ -111,7 +108,9 @@ map Widget.deal_stage(string quo_data)
 					else
 					{
 						update_map = Map();
-						update_map.put("Stage",ifnull(stageActual.get(new_stage),new_stage));
+						// Send the stage exactly as shown in CRM (display value). The picklist's internal actual_value can be an old
+						// name (e.g. "Negotiating" behind "Quote Submitted"); CRM stores that as an unknown value, so it is never sent.
+						update_map.put("Stage",new_stage);
 						crm_resp = zoho.crm.updateRecord("Deals",crm_id.toLong(),update_map,Map(),"z_crm");
 						if(crm_resp != null && crm_resp.get("id") != null)
 						{
