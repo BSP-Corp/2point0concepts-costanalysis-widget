@@ -217,7 +217,7 @@ function ColumnsMenu({ hidden, setHidden }) {
 function LineGrid({ groups, flash, readOnly, newPackage, onAddLine, onEditLine, onPatchLine, onRemoveLine, onCancelEdit, onRenamePackage, onRemovePackage }) {
   const money = useMoney();
   const [hidden, setHiddenState] = useState(readHidden);
-  const setHidden = (fn) => setHiddenState((h) => { const next = unlock(fn(h)); try { localStorage.setItem(HIDE_KEY, JSON.stringify(next)); } catch (e) { /* not kept */ } return next; });
+  const setHidden = (fn) => setHiddenState((h) => { const next = unlock(typeof fn === "function" ? fn(h) : fn); try { localStorage.setItem(HIDE_KEY, JSON.stringify(next)); } catch (e) { /* not kept */ } return next; });
   const cols = COLS.filter((c) => !hidden.includes(c.key));
   const [closed, setClosed] = useState({});
   const allClosed = groups.length > 0 && groups.every((g) => closed[g.wp.id]);
