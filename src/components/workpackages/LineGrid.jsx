@@ -33,13 +33,11 @@ const COLS = [
   { key: 'margin', label: '% Margin', w: 84, n: true, ro: true, sum: 'margin' },
   { key: 'ext', label: 'Ext. Warranty', w: 104, n: true, show: (l) => yearsText(Math.max(0, Math.round(Number(l.extendedWarranty) || 0)), '0 Years') }
 ];
-const DEFAULT_HIDDEN = ['ext'];
 const TOTAL_COLS = COLS.length;   // toggleable columns (WP and Edit always show)
+// Every column is shown each time the widget opens; hiding is for this visit only (not saved in the browser),
+// so a column hidden earlier (e.g. Category, which the product pick starts from) can never block adding lines.
 const HIDE_KEY = 'ca.lineGrid.hidden';
-// Columns needed to add / pick a line can never be hidden (a hidden Category blocks Type, Brand, Model and SKU).
-const LOCKED = ['vendor', 'category', 'type', 'brand', 'model', 'sku', 'description', 'uom', 'qty', 'unitCost', 'unitPrice'];
-const unlock = (h) => (Array.isArray(h) ? h : DEFAULT_HIDDEN).filter((k) => !LOCKED.includes(k));
-const readHidden = () => { try { const v = localStorage.getItem(HIDE_KEY); return unlock(v ? JSON.parse(v) : DEFAULT_HIDDEN); } catch (e) { return DEFAULT_HIDDEN; } };
+const readHidden = () => { try { localStorage.removeItem(HIDE_KEY); } catch (e) { /* not available */ } return []; };
 
 // One cell as shown when the row is not being edited.
 function ShowCell({ c, l, m, money }) {
@@ -205,7 +203,7 @@ function ColumnsMenu({ hidden, setHidden }) {
       {open && (
         <span className="lg-cols-pop" role="menu" style={pos || undefined}>
           {COLS.map((c) => (
-            <label key={c.key} className="lg-cols-opt"><input type="checkbox" checked={!hidden.includes(c.key)} disabled={LOCKED.includes(c.key)} onChange={() => flip(c.key)} />{c.label}</label>
+            <label key={c.key} className="lg-cols-opt"><input type="checkbox" checked={!hidden.includes(c.key)} onChange={() => flip(c.key)} />{c.label}</label>
           ))}
           {hidden.length > 0 && <button type="button" className="link-retry" onClick={() => setHidden([])}>Show all</button>}
         </span>
@@ -217,7 +215,7 @@ function ColumnsMenu({ hidden, setHidden }) {
 function LineGrid({ groups, flash, readOnly, newPackage, onAddLine, onEditLine, onPatchLine, onRemoveLine, onCancelEdit, onRenamePackage, onRemovePackage }) {
   const money = useMoney();
   const [hidden, setHiddenState] = useState(readHidden);
-  const setHidden = (fn) => setHiddenState((h) => { const next = unlock(typeof fn === "function" ? fn(h) : fn); try { localStorage.setItem(HIDE_KEY, JSON.stringify(next)); } catch (e) { /* not kept */ } return next; });
+  const setHidden = (fn) => setHiddenState((h) => { return typeof fn === "function" ? fn(h) : fn; });
   const cols = COLS.filter((c) => !hidden.includes(c.key));
   const [closed, setClosed] = useState({});
   const allClosed = groups.length > 0 && groups.every((g) => closed[g.wp.id]);
