@@ -48,11 +48,32 @@ function describeError(name, e) {
   return parts.join(' · ');
 }
 
+// Environment the widget runs in: initParams.envUrlFragment is "/environment/development", "/environment/stage" or "" (production).
+// Unknown → error (never guess: a wrong guess would read or write another environment's data).
+let envPromise = null;
+function creatorEnv() {
+  if (!envPromise) {
+    const U = window.ZOHO && window.ZOHO.CREATOR && window.ZOHO.CREATOR.UTIL;
+    envPromise = (U && U.getInitParams ? U.getInitParams() : Promise.reject(new Error('no SDK')))
+      .then((p) => {
+        if (!p || typeof p.envUrlFragment !== 'string') throw new Error('no envUrlFragment');
+        const f = p.envUrlFragment.toLowerCase();
+        return f.includes('development') ? 'development' : f.includes('stage') ? 'stage' : 'production';
+      })
+      .catch((e) => { envPromise = null; console.warn('[cost-analysis] environment', e); throw new Error('Could not detect the Creator environment (development / stage / production). Please reload the page.'); });
+  }
+  return envPromise;
+}
+
 function live(apiKey, data) {
+  return creatorEnv().then((env) => liveIn(env, apiKey, data));
+}
+
+function liveIn(env, apiKey, data) {
   const api = API[apiKey];
   // Every call goes to Widget.cost_analysis_api through the Custom API of its own method; "fn" picks the function.
   const value = JSON.stringify({ fn: api.route, data });
-  const routerName = ROUTER_API.names[api.method];
+  const routerName = ROUTER_API.names[env][api.method];
   const cfg = { api_name: routerName, http_method: api.method };
   // GET/DELETE → query_params as a ready query STRING: the SDK appends it verbatim after "?"
   // (an object becomes "?[object Object]" → the function receives no quo_data). POST/PUT → payload object.
@@ -63,7 +84,7 @@ function live(apiKey, data) {
   const trace = (label, extra) => {
     try {
       console.groupCollapsed('[cost-analysis] ' + label + ' · ' + api.name + ' (' + (api.fn || '?') + ')');
-      console.log('function:', api.fn, '| custom API:', routerName, '| method:', api.method, '| fn:', api.route, '| action:', (data && (data.action || (data.estimate && data.estimate.action))) || '-');
+      console.log('function:', api.fn, '| env:', env, '| custom API:', routerName, '| method:', api.method, '| fn:', api.route, '| action:', (data && (data.action || (data.estimate && data.estimate.action))) || '-');
       console.log('request:', cfg);
       console.log('payload:', data);
       Object.keys(extra).forEach((k) => console.log(k + ':', extra[k]));

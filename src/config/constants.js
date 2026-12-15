@@ -57,7 +57,13 @@ export const DATA_SOURCE = 'creator';
 // `quo_data` = JSON {"fn":"<route>","data":{…request of that function…}}; the function picks "fn" (if / else if).
 export const ROUTER_API = {
   fn: 'Widget.cost_analysis_api', param: 'quo_data', publicKey: '',
-  names: { GET: 'Widget_Cost_Analysis_GET', POST: 'Widget_Cost_Analysis_POST', PUT: 'Widget_Cost_Analysis_PUT', DELETE: 'Widget_Cost_Analysis_DELETE' }
+  // A Custom API is linked to ONE app environment and its link name is unique, so each environment has its own set.
+  // The widget picks the set of the environment it runs in (UTIL.getInitParams().envUrlFragment).
+  names: {
+    development: { GET: 'Widget_Cost_Analysis_GET', POST: 'Widget_Cost_Analysis_POST', PUT: 'Widget_Cost_Analysis_PUT', DELETE: 'Widget_Cost_Analysis_DELETE' },
+    stage: { GET: 'Widget_Cost_Analysis_GET_Stage', POST: 'Widget_Cost_Analysis_POST_Stage', PUT: 'Widget_Cost_Analysis_PUT_Stage', DELETE: 'Widget_Cost_Analysis_DELETE_Stage' },
+    production: { GET: 'Widget_Cost_Analysis_GET_Prod', POST: 'Widget_Cost_Analysis_POST_Prod', PUT: 'Widget_Cost_Analysis_PUT_Prod', DELETE: 'Widget_Cost_Analysis_DELETE_Prod' }
+  }
 };
 // The functions behind ROUTER_API (route = "fn" value, method = which of the 4 Custom APIs). name = old Custom API, messages only.
 export const API = {
