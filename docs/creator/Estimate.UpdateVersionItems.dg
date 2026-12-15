@@ -6,9 +6,9 @@ void Estimate.UpdateVersionItems(int est_id)
 		if(estRec.count() > 0)
 		{
 			versionIds = List();
-			if(estRec.Deals != null)
+			if(estRec.Deals_New != null)
 			{
-				versionIds = Estimate[Deals == estRec.Deals].ID.getAll();
+				versionIds = Estimate[Deals_New == estRec.Deals_New].ID.getAll();
 			}
 			if(versionIds.size() == 0)
 			{

@@ -12,6 +12,8 @@ export const BUNDLE = {
     currency: 'SAR',
     isDealOwner: false,
     countryId: 'CTY_KSA', currencyId: 'CUR_SAR',
+    estimateCountryId: 'CTY_KSA',   // Estimate.Country (header dropdown); countries = Country records with Index 1 (UAE) / 2 (KSA)
+    countries: [{ id: 'CTY_UAE', name: 'United Arab Emirates', code: 'UAE', currency: 'AED' }, { id: 'CTY_KSA', name: 'Saudi Arabia', code: 'SAR', currency: 'SAR' }],
     tax: { rate: 15, name: 'VAT 15%' },
     fx: { base: 'SAR', asOf: '', stale: false, missing: [] }   // asOf '' = fixed official pegs
   },
@@ -100,7 +102,7 @@ export const WORK_PACKAGES = {
     {
       id: 'COST_BAYUT_L1', workPackageId: 'COST_BAYUT_WP_1', category: 'Hardware', type: 'Acoustic Pod',
       vendor: 'Framery Middle East', brand: 'Framery', model: 'One Compact', sku: 'FR-ONE-C',
-      description: 'Smart soundproof office pod, single person', uom: 'unit', warranty: 2, productId: 'P1',
+      description: 'Smart soundproof office pod, single person', uom: 'unit', warranty: 2, productId: 'P1', specSheet: '1702283749123_Framery One Compact - Spec Sheet.pdf', certifications: '1702283749124_Framery One Compact - CE Certificate.pdf',
       ids: { category: 'C1', type: 'T1', brand: 'B1', sku: 'P1', vendor: 'V1', uom: 'U1', currency: 'CUR_SAR' },
       extendedWarranty: 0, quantity: 3, unitCost: 840, markup: 200, unitPrice: 2520
     },

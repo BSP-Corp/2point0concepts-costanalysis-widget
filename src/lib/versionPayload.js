@@ -66,6 +66,7 @@ export function buildVersionPayload({ action, version, nextVersionHint, opened, 
     })),
     Costing_Line: lines.map((l) => costingLine(l, wpName.get(l.workPackageId), base, baseId, action === 'update' && edited.has(l.id)))
   };
+  estimate.package_order = (wps.workPackages || []).map((w) => w.name);   // AV package order as shown → Costing_Lineitem.Package_Order
   if (action === 'update') estimate.removed_ids = (removedIds || []).filter((id) => /^\d+$/.test(String(id))).map(String);   // lines deleted in place
   estimate.history = history || [];                            // [{kind, field, item, from, to, text}] → Estimate.History_Notes
   if (action === 'create' || action === 'duplicate') estimate.Expiry_Date = expiryDate || '';   // dd-MMM-yyyy; required for a new version

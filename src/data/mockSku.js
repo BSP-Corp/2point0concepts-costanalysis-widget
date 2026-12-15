@@ -61,10 +61,36 @@ export function mockSkuOptions(q) {
   out.models = [...new Set(inBrand.map((p) => p.model))].sort();
   if (out.models.includes(q.model)) out.selected.model = q.model;
   out.skus = inBrand.filter((p) => !out.selected.model || p.model === q.model).map((p) => ({
-    ID: p.id, display_value: p.sku, item_name: p.name, description: p.desc, model: p.model,
+    ID: p.id, display_value: p.sku, spec_sheet: (DOCS[p.id] || {}).spec || '', certifications: (DOCS[p.id] || {}).cert || '', item_name: p.name, description: p.desc, model: p.model,
     vendor: vendorOf(p),
     unit: p.c === 'C2' ? UNITS[0] : UNITS[2],
     unit_cost_aed: Math.round(p.cost * 3.6725 / 3.75 * 100) / 100, unit_cost_sar: p.cost, warranty_years: p.c === 'C2' ? 0 : p.t === 'T3' ? 1 : 2
   }));
   return out;
+}
+
+// 2PO-I110: search without a category (get_sku_options list "search"): model / SKU / name / description, quote's country, 30 max.
+// Whole hardware list for the Model column: empty text = every item, 100 per page; typed text narrows it. 180 extra demo items show paging.
+const EXTRA = Array.from({ length: 180 }, (_, i) => ({ id: 'PX' + (i + 1), sku: 'DEMO-' + String(i + 1).padStart(3, '0'), name: 'Demo item ' + (i + 1), desc: 'Demo hardware item ' + (i + 1),
+  model: i < 5 ? '' : 'Model ' + String(i + 1).padStart(3, '0'), c: 'C1', t: 'T1', b: 'B1', cost: 100 + i, countries: ['CTY_UAE', 'CTY_KSA'] }));
+const DOCS = { P1: { spec: '1702283749123_Framery One Compact - Spec Sheet.pdf', cert: '1702283749124_Framery One Compact - CE Certificate.pdf' } };
+export function mockSkuSearch(q) {
+  const t = String(q.search || '').trim().toLowerCase();
+  const size = 100; const page = Math.max(1, Number(q.page) || 1);
+  const all = [...PRODUCTS, ...EXTRA].filter((p) => (!q.country_id || p.countries.includes(q.country_id)) && (t ? true : String(p.model).trim()) && (!t || [p.model, p.sku, p.name, p.desc].some((x) => String(x).toLowerCase().includes(t))))
+    .sort((a, b) => String(a.model).localeCompare(String(b.model)));
+  const hits = all.slice((page - 1) * size, page * size);
+  return { status: 'success', page, has_more: all.length > page * size, skus: hits.map((p) => ({
+    ID: p.id, display_value: p.sku, spec_sheet: (DOCS[p.id] || {}).spec || '', certifications: (DOCS[p.id] || {}).cert || '',
+    item_name: p.name, description: p.desc, model: p.model, vendor: vendorOf(p),
+    unit: p.c === 'C2' ? UNITS[0] : UNITS[2], unit_cost_aed: Math.round(p.cost * 3.6725 / 3.75 * 100) / 100, unit_cost_sar: p.cost,
+    warranty_years: p.c === 'C2' ? 0 : p.t === 'T3' ? 1 : 2,
+    category: cat(p.c, CATS.find((c) => c.ID === p.c).display_value), type: cat(p.t, TYPES[p.t]), brand: cat(p.b, BRANDS[p.b])
+  })) };
+}
+export function mockProductFile(q) {
+  const d = DOCS[q.product_id] || {};
+  const v = q.field === 'Spec_Sheet' ? d.spec : d.cert;
+  if (!v) return { status: 'error', message: 'No file on this item' };
+  return { status: 'success', name: v.replace(/^\d+_/, ''), content: btoa('%PDF-1.4\n% demo ' + v + '\n%%EOF') };
 }

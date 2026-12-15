@@ -41,7 +41,8 @@ map Widget.deal_stage(string quo_data)
 						accountName = "";
 						if(crmDeal.get("Account_Name") != null)
 						{
-							accountName = ifnull(crmDeal.get("Account_Name").get("name"),"");
+							crmAccount = crmDeal.get("Account_Name").toMap();
+							accountName = ifnull(crmAccount.get("name"),"");
 						}
 						dealList.add({"id":crmDeal.get("id").toString(),"name":ifnull(crmDeal.get("Deal_Name"),""),"account":accountName,"stage":ifnull(crmDeal.get("Stage"),"")});
 					}
@@ -89,9 +90,9 @@ map Widget.deal_stage(string quo_data)
 				{
 					new_stage = ifnull(data.get("stage"),"").toString().trim();
 					crm_id = "";
-					if(estimate.Deals != null)
+					if(estimate.Deals_New != null)
 					{
-						crm_id = estimate.Deals.toString().trim();
+						crm_id = estimate.Deals_New.toString().trim();
 					}
 					if(new_stage == "")
 					{

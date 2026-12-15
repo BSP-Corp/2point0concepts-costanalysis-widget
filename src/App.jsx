@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getTerms, getCostAnalysis, getWorkPackages, readParams, saveVersion, openEstimateAfterReload, clearCache, setSkuCountry, syncBoq, backToProject, projectFromAction, goHome, getDeals } from './api/source.js';
+import { getTerms, getCostAnalysis, getWorkPackages, readParams, saveVersion, openEstimateAfterReload, clearCache, setSkuCountry, syncBoq, backToProject, projectFromAction, goHome, getDeals, getProductFile } from './api/source.js';
 import { useExit } from './lib/useExit.js';
 import { buildSummary, applyLineEdit, categoryTotalsOf, normalizeVersions, entityTaxRate, milestoneRows } from './lib/calc.js';
 import { makeMoney, MoneyProvider } from './lib/money.js';
@@ -10,6 +10,9 @@ import { setCategories } from './lib/categories.js';
 import { versionLabelOf, versionNameOf } from './lib/versions.js';
 import { buildVersionPayload, incompleteLines } from './lib/versionPayload.js';
 import { buildQuotePdf, quoteFileName, saveBlob } from './lib/quotePdf.js';
+import { buildTechnicalPdf } from './lib/technicalPdf.js';
+import { buildZip, base64Bytes } from './lib/zip.js';
+import { DOC_FIELDS, docName } from './lib/itemDocs.js';
 import CaHeader from './components/layout/CaHeader.jsx';
 import DevNotice from './components/common/DevNotice.jsx';
 import LogisticsView from './components/logistics/LogisticsView.jsx';
@@ -87,6 +90,7 @@ export default function App({ Layout }) {
   const [stageTarget, setStageTarget] = useState(null);   // pipeline step that was clicked (null = current stage)
   const [edits, setEdits] = useState({});                       // versionId → {lineId: edited copy of a Creator line}
   const [removed, setRemoved] = useState({});
+  const [orders, setOrders] = useState({});                     // versionId → AV package ids in the dragged order
   const [renames, setRenames] = useState({});                   // versionId → {packageId: new AV package name}
   const [newPackages, setNewPackages] = useState({});           // versionId → AV packages added in the widget (no lines yet)                   // versionId → [Creator line ids deleted]
   const [toast, setToast] = useState(null);
@@ -137,13 +141,13 @@ export default function App({ Layout }) {
   // Header cost analysis picker: load the other record in place (no page reload); tab and currency stay, unsaved edits are dropped.
   const [switching, setSwitching] = useState(false);
   const openCostAnalysis = (id) => {
-    const dirty = [edits, removed, renames, newPackages, drafts, scopeEdits].some((m) => Object.values(m || {}).some((v) => v && (typeof v !== 'object' || Object.keys(v).length))) || !!msEdits;
+    const dirty = [edits, removed, renames, orders, newPackages, drafts, scopeEdits].some((m) => Object.values(m || {}).some((v) => v && (typeof v !== 'object' || Object.keys(v).length))) || !!msEdits;
     if (dirty && !window.confirm('You have unsaved changes on this cost analysis. Switch and discard them?')) return;
     setSwitching(true);
     getCostAnalysis({ ...params.current, quo_id: id })
       .then((b) => {
         params.current = { ...params.current, quo_id: id }; caId.current = String(id);
-        setEdits({}); setRemoved({}); setRenames({}); setNewPackages({}); setDrafts({}); setScopeEdits({}); setMsEdits(null); setScopeReset((n) => n + 1);
+        setEdits({}); setRemoved({}); setRenames({}); setOrders({}); setNewPackages({}); setDrafts({}); setScopeEdits({}); setMsEdits(null); setScopeReset((n) => n + 1);
         setWps(null); setWpsError(''); wpsFor.current = ''; setPanel(null);
         setRaw(b); setVersionId(b.costing.currentVersionId);
         setSwitching(false);   // fromProject stays: Back still returns to the project the page was opened from
@@ -195,7 +199,7 @@ export default function App({ Layout }) {
   const bundle = useMemo(() => {
     if (!raw) return null;
     setCategories(raw.costing.categories);              // Category form order + colours for every view
-    setSkuCountry(raw.context.countryId);               // items are filtered by the quote's country
+    setSkuCountry(raw.context.estimateCountryId || raw.context.countryId);   // items are filtered by the quote's country (the one shown in the header)
     const versions = normalizeVersions(raw.costing.versions);
     const no = new Map(versions.map((v) => [v.id, v.version]));
     const quotes = raw.costing.quotes.map((q) => ({ ...q, version: no.get(q.versionId) || q.version }));
@@ -221,6 +225,8 @@ export default function App({ Layout }) {
   }, [needWps, versionId, reloadKey]);
 
   const money = useMemo(() => makeMoney(bundle ? bundle.context.currency : 'AED', displayCode), [bundle, displayCode]);
+  // UAE quotes show AED / USD, KSA quotes SAR / USD: a display currency outside that pair falls back to the base currency.
+  useEffect(() => { if (bundle && displayCode && displayCode !== 'USD' && displayCode !== bundle.context.currency) setDisplayCode(bundle.context.currency); }, [bundle, displayCode]);
 
   const version = useMemo(
     () => (bundle ? bundle.costing.versions.find((v) => v.id === versionId) || bundle.costing.versions[0] : null),
@@ -256,8 +262,30 @@ export default function App({ Layout }) {
     const base = (wps.workPackages.length ? wps.workPackages : keepFirst ? [{ id: first, code: 'AV01', name: 'General' }] : [])
       .filter((w) => !gone.includes(w.id))
       .map((w) => (versionRenames[w.id] ? { ...w, name: versionRenames[w.id], renamedFrom: w.name } : w));
-    return { ...wps, tax: { rate: taxRate }, workPackages: [...base, ...added], lines: [...lines, ...versionDrafts] };
-  }, [wps, taxRate, versionDrafts, versionEdits, versionRemoved, versionId, newPackages, versionRenames, gonePackages]);
+    const order = orders[versionId];
+    const rank = (w, i) => { const k = order ? order.indexOf(w.id) : -1; return k < 0 ? 10000 + i : k; };
+    // Codes follow the order shown (AV01, AV02 …), also after a drag-and-drop reorder.
+    const all = [...base, ...added].map((w, i) => [rank(w, i), w]).sort((a, b) => a[0] - b[0])
+      .map((x, i) => ({ ...x[1], code: 'AV' + String(i + 1).padStart(2, '0') }));
+    return { ...wps, tax: { rate: taxRate }, workPackages: all, lines: [...lines, ...versionDrafts] };
+  }, [wps, taxRate, versionDrafts, versionEdits, versionRemoved, versionId, newPackages, versionRenames, gonePackages, orders]);
+  // AV packages with saved lines in a new order (2PO-I110): one change, saved into the same quote (Package_Order).
+  const reordered = useMemo(() => {
+    if (!wps || !wpsView || !orders[versionId]) return false;
+    const saved = new Set(wps.lines.map((l) => l.workPackageId));
+    const before = wps.workPackages.filter((w) => saved.has(w.id)).map((w) => w.id).join('|');
+    const now = wpsView.workPackages.filter((w) => saved.has(w.id)).map((w) => w.id).join('|');
+    return before !== now;
+  }, [wps, wpsView, orders, versionId]);
+  // Drag-and-drop: move package `fromId` to the place of `toId`.
+  const reorderPackage = useCallback((fromId, toId) => {
+    if (lockedRef.current || !wpsView || fromId === toId) return;
+    const ids = wpsView.workPackages.map((w) => w.id);
+    const from = ids.indexOf(fromId); const to = ids.indexOf(toId);
+    if (from < 0 || to < 0) return;
+    ids.splice(to, 0, ids.splice(from, 1)[0]);
+    setOrders((o) => ({ ...o, [versionId]: ids }));
+  }, [wpsView, versionId]);
   // Renamed packages that already have saved lines (a rename of an empty or new package is not a change on its own).
   const renamedPackages = useMemo(
     () => (wps ? Object.keys(versionRenames).filter((id) => wps.lines.some((l) => l.workPackageId === id)) : NONE),
@@ -280,8 +308,8 @@ export default function App({ Layout }) {
   const milestonesInvalid = milestonesChanged && (msTotal !== 100 || !termsNow.length || termsNow.some((t) => !(Number(t.percentage) > 0)));
   const editMilestones = useCallback((list) => { if (!lockedRef.current) setMsEdits(list); }, []);
   const changes = useMemo(
-    () => versionChanges({ originals: wps ? wps.lines : [], edits: versionEdits, removed: versionRemoved, drafts: versionDrafts, scopeChanged, renamed: renamedPackages, milestonesChanged }),
-    [wps, versionEdits, versionRemoved, versionDrafts, scopeChanged, renamedPackages, milestonesChanged]
+    () => versionChanges({ originals: wps ? wps.lines : [], edits: versionEdits, removed: versionRemoved, drafts: versionDrafts, scopeChanged, renamed: renamedPackages, milestonesChanged, reordered }),
+    [wps, versionEdits, versionRemoved, versionDrafts, scopeChanged, renamedPackages, milestonesChanged, reordered]
   );
   // Totals: Creator's category totals, corrected by the difference of every changed / deleted line, plus new lines.
   const summary = useMemo(() => {
@@ -399,6 +427,7 @@ export default function App({ Layout }) {
     setNewPackages((p) => ({ ...p, [versionId]: [] }));
     setGonePackages((g) => ({ ...g, [versionId]: [] }));
     setRenames((r) => ({ ...r, [versionId]: {} }));
+    setOrders((o) => ({ ...o, [versionId]: null }));
   }, [versionId]);
 
   // ---- Pipeline stage: saved by Widget.deal_stage, then reflected in the header and the pipeline ----
@@ -418,7 +447,7 @@ export default function App({ Layout }) {
         if (!ids.has(target) && nextVersionId) throw new Error('Saved version ' + target + ' not returned by Creator yet');
         setRaw(b);
         setVersionId(ids.has(target) ? target : b.costing.currentVersionId);
-        setDrafts({}); setEdits({}); setRemoved({}); setNewPackages({}); setRenames({}); setGonePackages({});
+        setDrafts({}); setEdits({}); setRemoved({}); setNewPackages({}); setRenames({}); setGonePackages({}); setOrders({});
         setScopeEdits({}); setScopeReset((n) => n + 1); setMsEdits(null);
         setReloadKey((k) => k + 1);
         setSaving('');
@@ -428,6 +457,18 @@ export default function App({ Layout }) {
         saveViewAndReload({ view, panel, versionId: target, displayCode }, 1200);
       });
   }, [view, panel, versionId, displayCode]);
+
+  // Header country (2PO-I108): saved at once on the opened quote (Estimate.Country / Currency), then the page re-reads it;
+  // the base currency follows the country (UAE → AED, KSA → SAR) and only that currency and USD are offered.
+  const [countryBusy, setCountryBusy] = useState(false);
+  const changeCountry = useCallback((countryId) => {
+    if (lockedRef.current) { setToast({ tone: 'error', text: VERSION_MSG.approved }); return; }
+    if (changes.count > 0) { setToast({ tone: 'error', text: 'Save or discard your unsaved changes before changing the country.' }); return; }
+    setCountryBusy(true);
+    saveVersion({ estimate: { action: 'country', estimate_id: String(params.current.quo_id || versionId), country_id: String(countryId) } })
+      .then(() => { setCountryBusy(false); succeed('Country updated'); })
+      .catch((e) => { setCountryBusy(false); setToast({ tone: 'error', text: String((e && e.message) || 'Could not change the country. Please try again.') }); });
+  }, [changes.count, versionId, succeed]);
 
   const stageSaved = useCallback((stage) => {
     setRaw((r) => ({ ...r, deal: { ...r.deal, stage } }));
@@ -570,6 +611,39 @@ export default function App({ Layout }) {
     });
   }, [wpsView, bundle, versionId]);
 
+  // ---- Technical Proposal: PDF of every item per AV package + each item's Spec Sheet / Certifications, in one ZIP ----
+  const downloadTechnical = useCallback(async (forId) => {
+    const vid = String(forId || versionId);
+    const w = vid === String(versionId) && wpsView ? wpsView : await getWorkPackages(vid);
+    if (!w || !(w.lines || []).length) throw new Error('This version has no line items');
+    const { deal, costing } = bundle;
+    const versionLabel = versionNameOf(costing.versions.find((v) => String(v.id) === vid)) || 'Quotation';
+    const packages = (w.workPackages || []).map((p) => ({ ...p, lines: w.lines.filter((l) => l.workPackageId === p.id) })).filter((p) => p.lines.length);
+    const files = []; const byKey = new Map(); const used = new Set();
+    const pid = (l) => String(l.productId || (l.ids && l.ids.sku) || '');
+    for (const l of w.lines) {
+      for (const f of DOC_FIELDS) {
+        const key = pid(l) + '|' + f.field;
+        if (!pid(l) || !docName(l[f.key]) || byKey.has(key)) continue;
+        byKey.set(key, null);
+        try {
+          const r = await getProductFile(pid(l), f.field);
+          if (!r || r.status !== 'success' || !r.content) throw new Error((r && r.message) || 'unavailable');
+          let name = f.folder + '/' + docName(r.name || l[f.key]).replace(/[\\/:*?"<>|]+/g, ' ');
+          for (let n = 2; used.has(name); n += 1) name = name.replace(/(\.[^./]*)?$/, (ext) => ' (' + n + ')' + (ext || ''));
+          used.add(name); byKey.set(key, name.split('/').pop());
+          files.push({ name, data: base64Bytes(r.content) });
+        } catch (e) { console.warn('[cost-analysis] technical proposal: document unavailable', { product: pid(l), field: f.field, e }); }
+      }
+    }
+    const docs = (l) => DOC_FIELDS.filter((f) => docName(l[f.key])).map((f) => ({ label: f.label, name: byKey.get(pid(l) + '|' + f.field) || docName(l[f.key]) + ' (not available)' }));
+    const pdf = buildTechnicalPdf({ title: deal.title, client: deal.accountName, versionLabel, packages, docs });
+    const base = ('Technical Proposal ' + (deal.title || '') + ' ' + versionLabel).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!files.length) { saveBlob(pdf, base + '.pdf'); return; }
+    const pdfBytes = new Uint8Array(await pdf.arrayBuffer());
+    saveBlob(buildZip([{ name: base + '.pdf', data: pdfBytes }, ...files]), base + '.zip');
+  }, [bundle, versionId, wpsView]);
+
   // ---- Quotation PDF (prototype layout), in the selected display currency ----
   const downloadQuote = useCallback(async (quote) => {
     const { deal, costing } = bundle;
@@ -657,11 +731,11 @@ export default function App({ Layout }) {
     const m = {
       context, deal, costing, proposalsCosting, money, setDisplayCode, summary, version, versionId, setVersionId, versionLabel, nextVersionName,
       view, changeView, panel, togglePanel, closePanel, wps: wpsView, wpsError,
-      addLine, editLine, patchLine, removeLine, startEdit, cancelEdit, addPackage, removePackage, renamePackage,
+      addLine, editLine, patchLine, removeLine, startEdit, cancelEdit, addPackage, removePackage, renamePackage, reorderPackage,
       scope: { resetKey: scopeReset, scopes: scopesNow, changedKeys: scopeChanged, editable: scopeEditable, locked: versionApproved, onChange: editScope, onSave: saveChanges, saving, pending: changes.count },
       changes, saving, saveError, saveChanges, discardChanges, openDuplicate, openStage, openHistory: () => setHistoryOpen(true),
       hasHistory: costing.versions.some((v) => String(v.history || '').trim() !== ''),
-      downloadQuote, changeQuoteStatus, statusBusy, generateQuote, downloadBoq
+      downloadQuote, changeQuoteStatus, statusBusy, generateQuote, downloadBoq, downloadTechnical
     };
     return <MoneyProvider value={money}><Layout m={m} />{overlays}</MoneyProvider>;
   }
@@ -672,7 +746,7 @@ export default function App({ Layout }) {
           currency={money.code} onCurrency={setDisplayCode} onHistory={() => setHistoryOpen(true)} hasHistory={costing.versions.some((v) => String(v.history || '').trim() !== '')}
           onBack={fromProject ? () => backToProject(fromProject) : undefined} onHome={goHome}
           onProject={dealProjectId && dealProjectId !== String(fromProject) ? () => backToProject(dealProjectId) : undefined}
-          onOpenCostAnalysis={openCostAnalysis} switching={switching} />
+          onOpenCostAnalysis={openCostAnalysis} switching={switching} onCountry={changeCountry} countryBusy={countryBusy} />
         <main className="ca-shell">
           <StageProgress stage={deal.stage} onEdit={openStage} />
 
@@ -683,7 +757,7 @@ export default function App({ Layout }) {
             <Proposals
               costing={proposalsCosting} deal={deal} context={context} summary={summary}
               selectedVersionId={versionId} onSelectVersion={selectVersion}
-              onDownloadQuote={downloadQuote} onChangeQuoteStatus={changeQuoteStatus} statusBusy={statusBusy} onGenerateQuote={generateQuote} onDownloadBoq={downloadBoq}
+              onDownloadQuote={downloadQuote} onChangeQuoteStatus={changeQuoteStatus} statusBusy={statusBusy} onGenerateQuote={generateQuote} onDownloadBoq={downloadBoq} onDownloadTechnical={downloadTechnical}
               onOpenProject={backToProject} locked={versionApproved}
             />
           </div>
@@ -693,7 +767,7 @@ export default function App({ Layout }) {
               <WorkPackagesView
                 wps={wpsView} summary={summary} versionLabel={versionLabel} error={wpsError}
                 onAddLine={addLine} onEditLine={editLine} onPatchLine={patchLine} onRemoveLine={removeLine}
-                onStartEdit={startEdit} onCancelEdit={cancelEdit} onAddPackage={addPackage} onRemovePackage={removePackage} onRenamePackage={renamePackage}
+                onStartEdit={startEdit} onCancelEdit={cancelEdit} onAddPackage={addPackage} onRemovePackage={removePackage} onRenamePackage={renamePackage} onReorderPackage={reorderPackage}
                 readOnly={versionApproved}
               />
             </div>

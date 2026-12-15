@@ -24,11 +24,13 @@ void Estimate.Create_Quotation(string deal_id)
 	est_map.put("Deals",deal_data.get("id"));
 	if(deal_data.get("Account_Name") != null)
 	{
-		est_map.put("Accounts",deal_data.get("Account_Name").get("id"));
+		account_map = deal_data.get("Account_Name").toMap();
+		est_map.put("Accounts",account_map.get("id"));
 	}
 	if(deal_data.get("Contact_Name") != null)
 	{
-		est_map.put("Contacts",deal_data.get("Contact_Name").get("id"));
+		contact_map = deal_data.get("Contact_Name").toMap();
+		est_map.put("Contacts",contact_map.get("id"));
 	}
 	est_map.put("Date_field",zoho.currentdate.toString("dd-MMM-yyyy"));
 	est_map.put("Project_Reference",deal_data.get("Project_Reference"));
@@ -36,23 +38,30 @@ void Estimate.Create_Quotation(string deal_id)
 	est_map.put("Country_Name",deal_data.get("Country"));
 	if(deal_data.get("Owner") != null)
 	{
-		est_map.put("Deal_Owner",deal_data.get("Owner").get("name"));
+		owner_map = deal_data.get("Owner").toMap();
+		est_map.put("Deal_Owner",owner_map.get("name"));
 	}
 	payload = Map();
 	payload.put("data",est_map);
 	// 4. Create the estimate through the Creator API (form workflows run)
+	create_headers = Map();
+	if(thisapp.environment.linkname != "production")
+	{
+		create_headers.put("environment",thisapp.environment.linkname);
+	}
 	create_res = invokeurl
 	[
 		url :"https://www.zohoapis.com/creator/v2.1/data/2point0concepts/point0concepts/form/Estimate"
 		type :POST
 		parameters:payload.toString()
-		headers:{"environment":thisapp.environment.linkname}
+		headers:create_headers
 		connection:"zoho_creator"
 	];
 	info create_res;
 	if(create_res.get("code").toString() == "3000")
 	{
-		new_quote_id = create_res.get("data").get("ID").toString();
+		create_data = create_res.get("data").toMap();
+		new_quote_id = create_data.get("ID").toString();
 		// 5. Save the quote ID on the CRM deal
 		update_map = Map();
 		update_map.put("Quote_ID",new_quote_id);

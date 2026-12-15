@@ -69,6 +69,7 @@ map Widget.get_work_packages(string quo_data)
 				usdRates = {"USD":1.0,"AED":3.6725,"SAR":3.75,"BHD":0.376,"OMR":0.3845,"QAR":3.64,"KWD":0.307};
 				fxMissing = List();
 				packageIdByName = Map();
+				packageOrderByName = Map();
 				workPackages = List();
 				lineList = List();
 				for each  costLine in Costing_Lineitem[Cost_Analysis == estimate.ID] sort by Added_Time
@@ -77,6 +78,15 @@ map Widget.get_work_packages(string quo_data)
 					if(packageName == "")
 					{
 						packageName = "General";
+					}
+					// 2PO-I110: AV package order set by drag-and-drop in the widget (Costing_Lineitem.Package_Order, 1 = first)
+					lineOrder = ifnull(costLine.Package_Order,0).toLong();
+					if(lineOrder > 0)
+					{
+						if(!packageOrderByName.containKey(packageName) || lineOrder < packageOrderByName.get(packageName).toLong())
+						{
+							packageOrderByName.put(packageName,lineOrder);
+						}
 					}
 					if(!packageIdByName.containKey(packageName))
 					{
@@ -139,12 +149,16 @@ map Widget.get_work_packages(string quo_data)
 						brandName = ifnull(costLine.Brand.Brand_Name,"");
 						lookupIds.put("brand",costLine.Brand.toString());
 					}
+					lineSpecSheet = "";
+					lineCertifications = "";
 					if(costLine.SKU != null)
 					{
 						skuCode = ifnull(costLine.SKU.SKU,"");
 						skuName = ifnull(costLine.SKU.Item_Name,"");
 						lookupIds.put("sku",costLine.SKU.toString());
 						productWarranty = ifnull(costLine.SKU.Warranty,0);
+						lineSpecSheet = ifnull(costLine.SKU.Spec_Sheet,"").toString();
+						lineCertifications = ifnull(costLine.SKU.Certifications,"").toString();
 					}
 					if(costLine.Unit_of_Measurement != null)
 					{
@@ -199,7 +213,43 @@ map Widget.get_work_packages(string quo_data)
 					}
 					unitCost = (ifnull(costLine.Unit_Cost_AED,0.0).toDecimal() * fxFactor).round(2);
 					unitPrice = (ifnull(costLine.Unit_Price,0.0).toDecimal() * fxFactor).round(2);
-					lineList.add({"id":costLine.ID.toString(),"workPackageId":packageIdByName.get(packageName),"ids":lookupIds,"category":categoryName,"type":typeName,"vendor":vendorName,"brand":brandName,"model":ifnull(costLine.Model,""),"sku":skuCode,"skuName":skuName,"productId":lookupIds.get("sku"),"description":ifnull(costLine.Item_Description,""),"uom":unitName,"warranty":productWarranty,"extendedWarranty":ifnull(costLine.Extended_Warranty,0),"quantity":ifnull(costLine.Quantity,0.0).toDecimal(),"unitCost":unitCost,"markup":ifnull(costLine.Mark_Up,0.0).toDecimal().round(2),"unitPrice":unitPrice,"taxRate":lineTaxRate,"taxName":lineTaxName,"taxSource":lineTaxSource});
+					lineList.add({"id":costLine.ID.toString(),"workPackageId":packageIdByName.get(packageName),"ids":lookupIds,"category":categoryName,"type":typeName,"vendor":vendorName,"brand":brandName,"model":ifnull(costLine.Model,""),"sku":skuCode,"skuName":skuName,"productId":lookupIds.get("sku"),"specSheet":lineSpecSheet,"certifications":lineCertifications,"description":ifnull(costLine.Item_Description,""),"uom":unitName,"warranty":productWarranty,"extendedWarranty":ifnull(costLine.Extended_Warranty,0),"quantity":ifnull(costLine.Quantity,0.0).toDecimal(),"unitCost":unitCost,"markup":ifnull(costLine.Mark_Up,0.0).toDecimal().round(2),"unitPrice":unitPrice,"taxRate":lineTaxRate,"taxName":lineTaxName,"taxSource":lineTaxSource});
+				}
+				if(packageOrderByName.size() > 0)
+				{
+					orderKeys = List();
+					packageIndex = 0;
+					for each  wpItem in workPackages
+					{
+						packageIndex = packageIndex + 1;
+						packageRank = 9999;
+						if(packageOrderByName.containKey(wpItem.get("name")))
+						{
+							packageRank = packageOrderByName.get(wpItem.get("name")).toLong();
+						}
+						orderKeys.add(packageRank * 1000 + packageIndex);
+					}
+					orderKeys = orderKeys.sort(true);
+					sortedPackages = List();
+					for each  orderKey in orderKeys
+					{
+						sortedPackages.add(workPackages.get(orderKey % 1000 - 1));
+					}
+					workPackages = sortedPackages;
+				}
+				// codes follow the shown order (WP01, WP02 ...)
+				codeNo = 0;
+				for each  codeItem in workPackages
+				{
+					codeNo = codeNo + 1;
+					if(codeNo < 10)
+					{
+						codeItem.put("code","WP0" + codeNo);
+					}
+					else
+					{
+						codeItem.put("code","WP" + codeNo);
+					}
 				}
 				response = {"status":"success","versionId":estimateId,"currency":baseCurrency,"fxMissing":fxMissing,"tax":{"rate":countryTaxRate,"name":countryTaxName},"workPackages":workPackages,"lines":lineList};
 			}

@@ -23,7 +23,7 @@ export function lineDiff(orig, cur) {
 }
 
 /* originals: Creator lines of the version; edits: {id: line}; removed: [ids]; drafts: new lines */
-export function versionChanges({ originals, edits, removed, drafts, scopeChanged, renamed, milestonesChanged }) {
+export function versionChanges({ originals, edits, removed, drafts, scopeChanged, renamed, milestonesChanged, reordered }) {
   const reasons = [];
   let firstValues = 0;
   const editedIds = [];
@@ -45,7 +45,9 @@ export function versionChanges({ originals, edits, removed, drafts, scopeChanged
   const scopes = (scopeChanged || []).length;
   // Payment milestone edits are saved into the same quote, like scopes.
   const milestones = milestonesChanged ? 1 : 0;
-  const count = (removed || []).length + editedIds.length + added + scopes + renames + milestones;
+  // A new AV package order (drag-and-drop) is saved into the same quote, like scopes.
+  const order = reordered ? 1 : 0;
+  const count = (removed || []).length + editedIds.length + added + scopes + renames + milestones + order;
   const action = count === 0 ? null : reasons.length ? 'create' : 'update';
-  return { action, count, added, edited: editedIds.length, removed: (removed || []).length, scopes, milestones, renamed: renames, firstValues, editedIds, reasons };
+  return { action, count, added, edited: editedIds.length, removed: (removed || []).length, scopes, milestones, renamed: renames, reordered: order, firstValues, editedIds, reasons };
 }

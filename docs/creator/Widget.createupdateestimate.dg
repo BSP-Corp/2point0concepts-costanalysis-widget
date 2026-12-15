@@ -6,9 +6,14 @@ map Widget.createupdateestimate(string response)
         estimateData = response.toMap().get("estimate");
         action = ifnull(estimateData.get("action"),"").toString();
         estimateId = ifnull(estimateData.get("estimate_id"),"").toString();
-        if(!estimateId.isNumber() || (action != "create" && action != "update" && action != "duplicate" && action != "status"))
+        if(!estimateId.isNumber() || (action != "create" && action != "update" && action != "duplicate" && action != "status" && action != "country"))
         {
             result = {"status":"error","code":"INVALID","message":"Invalid action or estimate id"};
+        }
+        else if(action == "country")
+        {
+            // 2PO-I108: header Country (UAE / KSA) -> Estimate Country, Country_Name, Currency (function Estimate.Set_Country)
+            result = thisapp.Estimate.Set_Country(estimateId.toLong(),ifnull(estimateData.get("country_id"),"").toString());
         }
         else if(action == "status")
         {
@@ -27,9 +32,9 @@ map Widget.createupdateestimate(string response)
                         previousStatus = ifnull(previousStatusRec.Status_Name,"");
                     }
                 }
-                if(statusEstimate.Deals != null)
+                if(statusEstimate.Deals_New != null)
                 {
-                    for each  otherVersion in Estimate[Deals == statusEstimate.Deals && ID != statusEstimate.ID]
+                    for each  otherVersion in Estimate[Deals_New == statusEstimate.Deals_New && ID != statusEstimate.ID]
                     {
                         if(otherVersion.Status != null)
                         {
@@ -137,7 +142,7 @@ map Widget.createupdateestimate(string response)
                     statusEntry = "[" + zoho.currenttime.toString("dd-MMM-yyyy HH:mm:ss") + "] " + ifnull(statusEstimate.Version,"") + " · Status Changed · " + statusUser + "\n• Quote status: " + previousStatus + " → " + statusName;
                     statusEstimate.History_Notes=statusEntry + "\n\n" + ifnull(statusEstimate.History_Notes,"");
                     result = {"status":"success","action":"status","estimate_id":estimateId,"quote_status":statusName,"version":ifnull(statusEstimate.Version,""),"books_so_id":ifnull(Estimate[ID == statusEstimate.ID].Books_SO_ID,"")};
-                    boqSync = thisapp.Widget.sync_boq(estimateId);
+                boqSync = thisapp.Widget.sync_boq(estimateId);
                     result.put("boq",boqSync);
                     if(isAccepted)
                     {
@@ -241,10 +246,15 @@ map Widget.createupdateestimate(string response)
             summaryList = List();
             for each  summaryData in ifnull(estimateData.get("Price_Summary"),List())
             {
-                categoryId = ifnull(summaryData.get("Description").get("ID"),"").toString();
+                summaryDesc = Map();
+                if(summaryData.get("Description") != null)
+                {
+                    summaryDesc = summaryData.get("Description").toMap();
+                }
+                categoryId = ifnull(summaryDesc.get("ID"),"").toString();
                 if(categoryId == "")
                 {
-                    categoryRec = Category[Category_Name == ifnull(summaryData.get("Description").get("name"),"").toString()];
+                    categoryRec = Category[Category_Name == ifnull(summaryDesc.get("name"),"").toString()];
                     if(categoryRec.count() > 0)
                     {
                         categoryId = categoryRec.ID.toString();
@@ -464,6 +474,24 @@ map Widget.createupdateestimate(string response)
                 }
                 historyEntry = "[" + changedAt + "] " + ifnull(currentEstimate.Version,"") + " · Updated · " + changedBy + historyLines;
                 currentEstimate.History_Notes=historyEntry + "\n\n" + ifnull(currentEstimate.History_Notes,"");
+                // 2PO-I110: AV package order from the widget (drag-and-drop) -> Package_Order on every Cost Line Item of this quote
+                packageOrder = ifnull(estimateData.get("package_order"),List());
+                if(packageOrder.size() > 0)
+                {
+                    for each  orderedLine in Costing_Lineitem[Cost_Analysis == currentEstimate.ID]
+                    {
+                        orderedName = ifnull(orderedLine.Work_Package,"").trim();
+                        if(orderedName == "")
+                        {
+                            orderedName = "General";
+                        }
+                        orderedPos = packageOrder.indexOf(orderedName);
+                        if(orderedPos >= 0)
+                        {
+                            orderedLine.Package_Order = orderedPos + 1;
+                        }
+                    }
+                }
                 boqSync = thisapp.Widget.sync_boq(estimateId);
                 thisapp.Estimate.UpdateVersionItems(estimateId.toLong());
                 thisapp.Estimate.UpdateEstData(estimateId.tolong());
@@ -471,9 +499,9 @@ map Widget.createupdateestimate(string response)
             }
             else
             {
-                dealId = currentEstimate.Deals;
-                accountId = currentEstimate.Accounts;
-                contactId = currentEstimate.Contacts;
+                dealId = currentEstimate.Deals_New;
+                accountId = currentEstimate.Accounts_New;
+                contactId = currentEstimate.Contacts_New;
                 dealOwner = currentEstimate.Deal_Owner;
                 dealStage = currentEstimate.Deal_Stage;
                 projectReference = currentEstimate.Project_Reference;
@@ -492,23 +520,26 @@ map Widget.createupdateestimate(string response)
                     quoteNo = thisapp.Creator.AutoGenerateNo("Estimate");
                     if(crmDeal.get("Owner") != null)
                     {
-                        dealOwner = crmDeal.get("Owner").get("name");
+                        dealOwnerMap = crmDeal.get("Owner").toMap();
+                        dealOwner = dealOwnerMap.get("name");
                     }
                     if(crmDeal.get("Account_Name") != null)
                     {
-                        accountId = crmDeal.get("Account_Name").get("id");
+                        accountMap = crmDeal.get("Account_Name").toMap();
+                        accountId = accountMap.get("id");
                     }
                     if(crmDeal.get("Contact_Name") != null)
                     {
-                        contactId = crmDeal.get("Contact_Name").get("id");
+                        contactMap = crmDeal.get("Contact_Name").toMap();
+                        contactId = contactMap.get("id");
                     }
                 }
                 newEstimateId = insert into Estimate
                 [
                     Added_User=zoho.loginuser
-                    Deals=dealId
-                    Accounts=accountId
-                    Contacts=contactId
+                    Deals_New=dealId
+                    Accounts_New=accountId
+                    Contacts_New=contactId
                     Deal_Owner=dealOwner
                     Deal_Stage=dealStage
                     Project_Reference=projectReference
@@ -597,14 +628,14 @@ map Widget.createupdateestimate(string response)
                     ]
                 }
                 newEstimate = Estimate[ID == newEstimateId];
-                dealVersions = Estimate[Deals == newEstimate.Deals] sort by Added_Time asc;
+                dealVersions = Estimate[Deals_New == newEstimate.Deals_New] sort by Added_Time asc;
                 versionNo = 0;
                 for each  versionRec in dealVersions
                 {
                     versionNo = versionNo + 1;
                     versionRec.Version_No=versionNo;
                     versionRec.Version="V." + versionNo;
-                    versionRec.Versions=Estimate[Deals == newEstimate.Deals && ID != versionRec.ID].ID.getAll().toList();
+                    versionRec.Versions=Estimate[Deals_New == newEstimate.Deals_New && ID != versionRec.ID].ID.getAll().toList();
                     versionRec.Latest_version=false;
                 }
                 newEstimate = Estimate[ID == newEstimateId];
@@ -615,6 +646,24 @@ map Widget.createupdateestimate(string response)
                     historyAction = "Created (duplicate of " + ifnull(currentEstimate.Quote_No,"") + " " + ifnull(currentEstimate.Version,"") + ")";
                 }
                 newEstimate.History_Notes="[" + changedAt + "] " + ifnull(newEstimate.Version,"") + " · " + historyAction + " · " + changedBy + historyLines;
+                // 2PO-I110: AV package order from the widget (drag-and-drop) -> Package_Order on every Cost Line Item of this quote
+                packageOrder = ifnull(estimateData.get("package_order"),List());
+                if(packageOrder.size() > 0)
+                {
+                    for each  orderedLine in Costing_Lineitem[Cost_Analysis == newEstimateId]
+                    {
+                        orderedName = ifnull(orderedLine.Work_Package,"").trim();
+                        if(orderedName == "")
+                        {
+                            orderedName = "General";
+                        }
+                        orderedPos = packageOrder.indexOf(orderedName);
+                        if(orderedPos >= 0)
+                        {
+                            orderedLine.Package_Order = orderedPos + 1;
+                        }
+                    }
+                }
                 boqSync = thisapp.Widget.sync_boq(newEstimateId.toString());
                 thisapp.Estimate.UpdateVersionItems(newEstimateId);
                 thisapp.Estimate.UpdateEstData(newEstimateId);

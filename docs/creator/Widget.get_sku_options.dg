@@ -85,6 +85,148 @@ map Widget.get_sku_options(string quo_data)
 				}
 			}
 		}
+		// 2PO-I110: hardware list in the Model column without picking a category first.
+		// Empty text = the whole hardware list, 100 items per page (page 1, 2, 3 as the user scrolls); typed text matched on
+		// Model / SKU / Item Name / Description. Every query reads one page only (never a scan of every Product); quote's country only.
+		if(ifnull(input_map.get("list"),"").toString() == "search")
+		{
+			search_text = ifnull(input_map.get("search"),"").toString().trim();
+			search_options = List();
+			page_text = ifnull(input_map.get("page"),"1").toString();
+			page_no = 1;
+			if(page_text.isNumber() && page_text.toLong() > 0)
+			{
+				page_no = page_text.toLong();
+			}
+			page_from = (page_no - 1) * 100 + 1;
+			page_to = page_no * 100;
+			if(search_text == "")
+			{
+				product_page = Product[Status != "Inactive" && Model != null && Model != "" && Category != null && Type_form != null && Brand != null] sort by Model range from page_from to page_to;
+			}
+			else
+			{
+				product_page = Product[(Model.contains(search_text) || SKU.contains(search_text) || Item_Name.contains(search_text) || Item_Description.contains(search_text)) && Status != "Inactive" && Category != null && Type_form != null && Brand != null] sort by Model range from page_from to page_to;
+			}
+			page_rows = 0;
+			if(page_from > 0)
+			{
+				for each  product_rec in product_page
+				{
+					page_rows = page_rows + 1;
+					product_ok = true;
+					if(country_id.isNumber())
+					{
+						product_ok = product_rec.Country1.contains(country_id.toLong());
+					}
+					if(product_ok)
+					{
+						vendor_map = {"ID":"","display_value":""};
+						default_vendor = product_rec.Vendor;
+						if(country_index == 1 && product_rec.Vendor_UAE != null)
+						{
+							default_vendor = product_rec.Vendor_UAE;
+						}
+						if(country_index == 2 && product_rec.Vendor_SAR != null)
+						{
+							default_vendor = product_rec.Vendor_SAR;
+						}
+						if(default_vendor != null)
+						{
+							default_vendor_rec = Vendors[ID == default_vendor];
+							vendor_books_ok = true;
+							if(country_index == 1 && ifnull(default_vendor_rec.UAE_ZB_ID,"") == "")
+							{
+								vendor_books_ok = false;
+							}
+							if(country_index == 2 && ifnull(default_vendor_rec.SAR_ZB_ID,"") == "")
+							{
+								vendor_books_ok = false;
+							}
+							vendor_map = {"ID":default_vendor.toString(),"display_value":ifnull(default_vendor_rec.Vendor_Name,""),"books_ok":vendor_books_ok};
+						}
+						unit_map = {"ID":"","display_value":""};
+						if(product_rec.Unit != null)
+						{
+							unit_map = {"ID":product_rec.Unit.toString(),"display_value":ifnull(product_rec.Unit.Unit_Name,"")};
+						}
+						sku_tax_rate = -1.0;
+						sku_tax_name = "";
+						if(product_rec.Tax != null)
+						{
+							if(tax_rate_by_id.containKey(product_rec.Tax.toString()))
+							{
+								sku_tax_rate = tax_rate_by_id.get(product_rec.Tax.toString());
+								sku_tax_name = tax_name_by_id.get(product_rec.Tax.toString());
+							}
+						}
+						category_map = {"ID":product_rec.Category.toString(),"display_value":ifnull(product_rec.Category.Category_Name,"")};
+						type_map = {"ID":product_rec.Type_form.toString(),"display_value":ifnull(product_rec.Type_form.Type_Name,"")};
+						brand_map = {"ID":product_rec.Brand.toString(),"display_value":ifnull(product_rec.Brand.Brand_Name,"")};
+						search_options.add({"ID":product_rec.ID.toString(),"display_value":ifnull(product_rec.SKU,""),"spec_sheet":ifnull(product_rec.Spec_Sheet,""),"certifications":ifnull(product_rec.Certifications,""),"item_name":ifnull(product_rec.Item_Name,""),"description":ifnull(product_rec.Item_Description,""),"vendor":vendor_map,"unit":unit_map,"unit_cost_aed":ifnull(product_rec.Unit_Cost_AED,0.0).toDecimal().round(2),"unit_cost_sar":ifnull(product_rec.Unit_Cost_SAR,0.0).toDecimal().round(2),"warranty_years":ifnull(product_rec.Warranty,0),"model":ifnull(product_rec.Model,"").trim(),"tax_rate":sku_tax_rate,"tax_name":sku_tax_name,"category":category_map,"type":type_map,"brand":brand_map});
+					}
+				}
+			}
+			search_more = false;
+			if(page_rows >= 100)
+			{
+				search_more = true;
+			}
+			return {"status":"success","skus":search_options,"page":page_no,"has_more":search_more};
+		}
+		// Spec Sheet / Certifications of a Product (hardware list) as base64, for the line-item links and the Technical Proposal.
+		if(ifnull(input_map.get("list"),"").toString() == "file")
+		{
+			file_product = ifnull(input_map.get("product_id"),"").toString();
+			file_field = ifnull(input_map.get("field"),"").toString();
+			if(!file_product.isNumber() || (file_field != "Spec_Sheet" && file_field != "Certifications"))
+			{
+				return {"status":"error","message":"Unknown file"};
+			}
+			file_rec = Product[ID == file_product.toLong()];
+			if(file_rec.count() == 0)
+			{
+				return {"status":"error","message":"Item not found"};
+			}
+			file_value = "";
+			if(file_field == "Spec_Sheet")
+			{
+				file_value = ifnull(file_rec.Spec_Sheet,"").toString();
+			}
+			else
+			{
+				file_value = ifnull(file_rec.Certifications,"").toString();
+			}
+			if(file_value == "")
+			{
+				return {"status":"error","message":"No file on this item"};
+			}
+			// same download as ZohoBooks.Product_Creator_books_Sync: dev / stage send their name, production sends no header
+			file_headers = Map();
+			if(thisapp.environment.linkname != "production")
+			{
+				file_headers.put("environment",thisapp.environment.linkname);
+			}
+			file_url = "https://www.zohoapis.com/creator/v2.1/data/2point0concepts/point0concepts/report/Product_Report/" + file_product + "/" + file_field + "/download";
+			file_obj = invokeurl
+			[
+				url :file_url
+				type :GET
+				headers:file_headers
+				connection:"zoho_creator"
+			];
+			if(file_value.contains("filepath="))
+			{
+				file_value = file_value.getSuffix("filepath=");
+			}
+			file_name = file_value;
+			if(file_name.contains("_"))
+			{
+				file_name = file_name.getSuffix("_");
+			}
+			file_content = zoho.encryption.base64Encode(file_obj);
+			return {"status":"success","name":file_name,"content":file_content};
+		}
 		if(ifnull(input_map.get("list"),"").toString() == "vendor_check")
 		{
 			check_vendor = Vendors[ID == ifnull(input_map.get("vendor_id"),"0").toString().toLong()];
@@ -408,7 +550,7 @@ map Widget.get_sku_options(string quo_data)
 								sku_tax_name = tax_name_by_id.get(product_rec.Tax.toString());
 							}
 						}
-						sku_options.add({"ID":product_rec.ID.toString(),"display_value":ifnull(product_rec.SKU,""),"item_name":ifnull(product_rec.Item_Name,""),"description":ifnull(product_rec.Item_Description,""),"vendor":vendor_map,"unit":unit_map,"unit_cost_aed":ifnull(product_rec.Unit_Cost_AED,0.0).toDecimal().round(2),"unit_cost_sar":ifnull(product_rec.Unit_Cost_SAR,0.0).toDecimal().round(2),"warranty_years":ifnull(product_rec.Warranty,0),"model":ifnull(product_rec.Model,"").trim(),"tax_rate":sku_tax_rate,"tax_name":sku_tax_name});
+						sku_options.add({"ID":product_rec.ID.toString(),"display_value":ifnull(product_rec.SKU,""),"spec_sheet":ifnull(product_rec.Spec_Sheet,""),"certifications":ifnull(product_rec.Certifications,""),"item_name":ifnull(product_rec.Item_Name,""),"description":ifnull(product_rec.Item_Description,""),"vendor":vendor_map,"unit":unit_map,"unit_cost_aed":ifnull(product_rec.Unit_Cost_AED,0.0).toDecimal().round(2),"unit_cost_sar":ifnull(product_rec.Unit_Cost_SAR,0.0).toDecimal().round(2),"warranty_years":ifnull(product_rec.Warranty,0),"model":ifnull(product_rec.Model,"").trim(),"tax_rate":sku_tax_rate,"tax_name":sku_tax_name});
 					}
 				}
 			}

@@ -4,7 +4,7 @@ void Estimate.UpdateEstData(int est_id)
 	//Update customer
 	if(est_Rec.Customer_Name == null)
 	{
-		est_Rec.Customer_Name=ifnull(thisapp.Estimate.checkcustomers(est_Rec.Accounts,est_Rec.Country),null);
+		est_Rec.Customer_Name=ifnull(thisapp.Estimate.checkcustomers(est_Rec.Accounts_New,est_Rec.Country),null);
 	}
 	//Update combined notes
 	orignalcont = "";

@@ -34,7 +34,7 @@ function NewPackage({ onAdd }) {
 }
 
 // readOnly: approved version — line items open as details only; no new package, add, edit or delete.
-function WorkPackagesView({ wps, summary, versionLabel, error, onAddLine, onEditLine, onPatchLine, onRemoveLine, onStartEdit, onCancelEdit, onAddPackage, onRemovePackage, onRenamePackage, readOnly }) {   // eslint-disable-line no-unused-vars
+function WorkPackagesView({ wps, summary, versionLabel, error, onAddLine, onEditLine, onPatchLine, onRemoveLine, onStartEdit, onCancelEdit, onAddPackage, onRemovePackage, onRenamePackage, onReorderPackage, readOnly }) {   // eslint-disable-line no-unused-vars
   const money = useMoney();
   const groups = useMemo(() => {
     if (!wps) return [];
@@ -74,7 +74,7 @@ function WorkPackagesView({ wps, summary, versionLabel, error, onAddLine, onEdit
       {groups.length
         ? <LineGrid groups={groups} flash={flash} readOnly={readOnly} newPackage={<NewPackage onAdd={onAddPackage} />}
           onAddLine={onAddLine} onEditLine={onEditLine} onPatchLine={onPatchLine} onRemoveLine={onRemoveLine} onCancelEdit={onCancelEdit}
-          onRenamePackage={onRenamePackage} onRemovePackage={onRemovePackage} />
+          onRenamePackage={onRenamePackage} onRemovePackage={onRemovePackage} onReorderPackage={onReorderPackage} />
         : <>
           <div className="wps-toolbar">
             <div className="wps-toolbar-text"><b>AV packages</b><span className="muted small">Each AV package groups its Cost Line Items (Work Package).</span></div>

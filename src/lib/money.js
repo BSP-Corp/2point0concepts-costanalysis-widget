@@ -10,6 +10,8 @@ export const CURRENCIES = [
   { code: 'AED', label: 'AED', name: 'UAE Dirham' },
   { code: 'SAR', label: 'SAR', name: 'Saudi Riyal' }
 ];
+// The quote's country decides the currencies offered: UAE → AED + USD, KSA → SAR + USD (base = the country's currency).
+export const currenciesFor = (base) => CURRENCIES.filter((c) => c.code === 'USD' || c.code === base);
 
 // Decimal places per currency from the ISO 4217 data built into the browser (AED/SAR/USD 2, BHD/KWD/OMR 3, JPY 0),
 // so a new currency or a rate change never needs a code change. Formatting rounds only at display time;

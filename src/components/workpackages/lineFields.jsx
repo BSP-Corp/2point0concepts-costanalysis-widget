@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { applyLineEdit, lineMath } from '../../lib/calc.js';
 import { yearsText } from '../../lib/format.js';
 import { useMoney } from '../../lib/money.js';
-import { getSkuOptions, checkVendorBooks } from '../../api/source.js';
+import { getSkuOptions, checkVendorBooks, searchSkus } from '../../api/source.js';
 import { incompleteLines } from '../../lib/versionPayload.js';
 import SkuPicker from './SkuPicker.jsx';
 import VendorPicker from './VendorPicker.jsx';
@@ -50,11 +50,11 @@ const idIn = (list, idOrName) => {
   return hit ? String(hit.ID) : '';
 };
 // What a SKU fills (cleared again when the SKU is cleared or a filter changes).
-const PRODUCT_FIELDS = { sku: '', skuName: '', productId: '', model: '', description: '', descFromProduct: false, uom: '', warranty: 0, taxRate: null, taxName: '' };
+const PRODUCT_FIELDS = { sku: '', skuName: '', productId: '', specSheet: '', certifications: '', model: '', description: '', descFromProduct: false, uom: '', warranty: 0, taxRate: null, taxName: '' };
 // Removing the SKU (cleared, or no longer matching a changed filter) also clears what it filled: Model, UoM, Description,
 // Warranty and the unit cost — whether it was picked now or saved earlier. A line without a SKU keeps its typed values.
 const hasProduct = (l) => !!(l.productId || (l.ids && l.ids.sku) || String(l.sku || '').trim());
-const clearedProduct = (l) => (hasProduct(l) ? { ...PRODUCT_FIELDS, unitCost: 0, productFill: false } : { sku: '', skuName: '', productId: '', productFill: false });
+const clearedProduct = (l) => (hasProduct(l) ? { ...PRODUCT_FIELDS, unitCost: 0, productFill: false } : { sku: '', skuName: '', productId: '', specSheet: '', certifications: '', productFill: false });
 
 function useCascade(l, onPatch) {
   const ids = l.ids || {};
@@ -154,6 +154,7 @@ export function useLineFields(l, onEdit, onPatch, tried) {
   const clearVendor = () => { lastVendor.current = ''; setAskVendor(''); onPatch(l.id, { vendor: '', ids: { vendor: '' } }); };
   const pickSku = (s) => { onPatch(l.id, {
     productId: String(s.ID), sku: s.display_value || '', skuName: s.item_name || '', model: s.model || l.model || '',
+    specSheet: s.spec_sheet || '', certifications: s.certifications || '',
     description: String(s.description || '').trim() || l.description || '', descFromProduct: !!String(s.description || '').trim(),
     vendor: (ids.vendor && l.vendor) || (s.vendor && s.vendor.display_value) || l.vendor, uom: (s.unit && s.unit.display_value) || l.uom,
     warranty: Number(s.warranty_years) || 0, quantity: Number(l.quantity) > 0 ? l.quantity : 1,
@@ -164,6 +165,12 @@ export function useLineFields(l, onEdit, onPatch, tried) {
     ids: { sku: String(s.ID), vendor: (ids.vendor && l.vendor ? ids.vendor : (s.vendor && s.vendor.ID) || ids.vendor || ''), uom: (s.unit && s.unit.ID) || ids.uom || '' }
   }); if (!(ids.vendor && l.vendor) && s.vendor) checkBooks(s.vendor); };
   const clearSku = () => onPatch(l.id, { ...clearedProduct(l), ids: { sku: '', uom: '' } });
+  // 2PO-I110: an item found by search (no Category picked): Category, Type and Brand come from the item, then it fills like a SKU pick.
+  const pickFound = (s) => {
+    const c = s.category || {}; const t = s.type || {}; const b = s.brand || {};
+    onPatch(l.id, { category: c.display_value || '', type: t.display_value || '', brand: b.display_value || '', ids: { category: String(c.ID || ''), type: String(t.ID || ''), brand: String(b.ID || '') } });
+    pickSku(s);
+  };
   // Model pick: get_sku_options with "model" returns only that Model's SKUs. Exactly one → fill it like a SKU pick
   // (SKU, Item Description, UoM …); several → the SKU list shows only those and nothing else is filled. All fields stay editable.
   const pickModel = (name) => {
@@ -210,11 +217,19 @@ export function useLineFields(l, onEdit, onPatch, tried) {
     category: <PopSelect label="Category" value={catVal} valueLabel={l.category} options={asOpts(d.categories)} loading={loading} disabled={failed} onChange={(v) => change('category', v)} placeholder="Select category" />,
     type: <PopSelect label="Type" value={typeVal} valueLabel={l.type} options={asOpts(d.types)} loading={loading} disabled={failed || !catVal} onChange={(v) => change('type', v)} placeholder="Select type" />,
     brand: <PopSelect label="Brand" value={brandVal} valueLabel={l.brand} options={asOpts(d.brands)} loading={loading} disabled={failed || !typeVal} onChange={(v) => change('brand', v)} placeholder="Select brand" />,
-    sku: <div className={'sku-cell' + (noItem ? ' is-invalid' : '')}><SkuPicker skus={brandVal ? d.skus : []} value={l.sku} valueLabel={l.skuName} selectedId={ids.sku || l.productId} loading={loading} disabled={failed || !brandVal}
-      placeholder={failed ? 'Product list unavailable' : !catVal ? 'Select category' : !typeVal ? 'Select type' : 'Select brand'}
-      onPick={pickSku} onClear={clearSku} /></div>,
-    model: <PopSelect label="Model" value={String(l.model || '').trim()} valueLabel={l.model} options={brandVal ? modelOpts : []} loading={loading} disabled={failed || !brandVal}
-      onChange={pickModel} placeholder={brandVal ? 'Select model' : 'Select brand'} minWidth={180} />,
+    // One SKU per model: once an item is picked the SKU is shown read-only (change the item from Model).
+    sku: (ids.sku || l.productId) && l.sku
+      ? <div className="cell-readonly sku-fixed" title="SKU of the selected model. To change it, pick another Model.">{l.sku}</div>
+      : <div className={'sku-cell' + (noItem ? ' is-invalid' : '')}><SkuPicker skus={brandVal ? d.skus : []} value={l.sku} valueLabel={l.skuName} selectedId={ids.sku || l.productId} loading={loading} disabled={failed}
+      placeholder={failed ? 'Product list unavailable' : 'Select brand'} search={searchSkus}
+      onPick={brandVal ? pickSku : pickFound} onFound={pickFound} onClear={clearSku} /></div>,
+    // 2PO-I110: no Brand yet → the Model is searched directly (model number, SKU or description) and the pick fills every column.
+    // With a Brand: the brand's items by model; typing also searches every other item (2PO-I110, both ways).
+    model: brandVal
+      ? <SkuPicker skus={d.skus} label="Model" primary={(s) => s.model || s.display_value} value={String(l.model || '').trim()} selectedId={ids.sku || l.productId} loading={loading} disabled={failed}
+        placeholder="Select model" search={searchSkus} onPick={pickSku} onFound={pickFound} onClear={clearSku} />
+      : <SkuPicker skus={[]} label="Model" primary={(s) => s.model} value={String(l.model || '').trim()} selectedId={ids.sku || l.productId} disabled={failed}
+        placeholder="Product list unavailable" search={searchSkus} onPick={pickFound} onClear={clearSku} />,
     uom: <PopSelect label="UoM" value={idIn(d.units, ids.uom || l.uom)} valueLabel={l.uom} options={asOpts(d.units)} loading={loading} disabled={failed} onChange={pickLookup('uom', d.units)} placeholder="Select uom" minWidth={160} />,
     description: l.descFromProduct
       ? <div className="cell-readonly desc" title="From the Product master">{l.description}</div>

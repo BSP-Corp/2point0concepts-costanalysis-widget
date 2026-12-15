@@ -1,0 +1,36 @@
+map Estimate.Set_Country(int estimateId, string countryId)
+{
+	// 2PO-I108: Country picked in the Cost Analysis header (UAE / KSA).
+	// Writes Estimate Country, Country_Name and Currency (Index 1 -> AED, Index 2 -> SAR). Called by Widget.createupdateestimate (action "country").
+	result = Map();
+	estRec = Estimate[ID == estimateId];
+	if(!countryId.isNumber() || estRec.count() == 0)
+	{
+		result = {"status":"error","code":"INVALID","message":"Invalid country or estimate"};
+	}
+	else
+	{
+		countryRec = Country[ID == countryId.toLong()];
+		if(countryRec.count() == 0)
+		{
+			result = {"status":"error","code":"INVALID","message":"Country not found"};
+		}
+		else
+		{
+			currencyCode = "AED";
+			if(ifnull(countryRec.Index_field,0) == 2)
+			{
+				currencyCode = "SAR";
+			}
+			estRec.Country=countryRec.ID;
+			estRec.Country_Name=ifnull(countryRec.Country_Name,"");
+			currencyRec = Currency[Currency_Code == currencyCode];
+			if(currencyRec.count() > 0)
+			{
+				estRec.Currency=currencyRec.ID;
+			}
+			result = {"status":"success","action":"country","estimate_id":estimateId.toString(),"country_id":countryId,"currency":currencyCode};
+		}
+	}
+	return result;
+}

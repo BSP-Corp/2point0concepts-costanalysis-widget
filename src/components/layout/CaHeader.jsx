@@ -2,7 +2,7 @@ import Icon from '../common/Icon.jsx';
 import PopSelect from '../common/PopSelect.jsx';
 import { memo, useEffect, useRef, useState } from 'react';
 import { listCostAnalyses } from '../../api/records.js';
-import { CURRENCIES, useMoney } from '../../lib/money.js';
+import { CURRENCIES, currenciesFor, useMoney } from '../../lib/money.js';
 import { date } from '../../lib/format.js';
 import { versionNameOf } from '../../lib/versions.js';
 import { openCrmDeal } from '../../api/source.js';
@@ -20,14 +20,19 @@ const initials = (name) => String(name || '').trim().split(/\s+/).slice(0, 2).ma
 
 /* Cost Analysis header (ops-app-ux DealHeader): logo · title · deal owner · deal · quote version · History · View deal in CRM,
    then the quote's country, the six views and the display currency. Home / Back / Project keep their Creator navigation. */
-function CaHeader({ context, deal, costing, versionId, onSelectVersion, view, onView, currency, onCurrency, onHistory, hasHistory, onBack, onHome, onProject, onOpenCostAnalysis, switching, caId, versionLoading }) {
+function CaHeader({ context, deal, costing, versionId, onSelectVersion, view, onView, currency, onCurrency, onHistory, hasHistory, onBack, onHome, onProject, onOpenCostAnalysis, switching, caId, versionLoading, onCountry, countryBusy }) {
   const currentId = String(caId || costing.currentVersionId || versionId);
   const [cas, setCas] = useState(null);   // null = loading
   // Every cost analysis opened in this session (starting with the one the page was opened with) stays in the list,
   // even when Estimate_Report does not show it, so the user can always switch back.
   const seen = useRef(new Map());
   if (!seen.current.has(currentId)) seen.current.set(currentId, deal.title || currentId);
-  useEffect(() => { listCostAnalyses().then(setCas, (e) => { console.warn('[cost-analysis] cost analyses list', e); setCas([]); }); }, []);
+  // List from Widget.get_cost_analysis (context.costAnalyses: every deal's latest version, read on the server);
+  // older function versions without it fall back to reading Estimate_Report from the widget.
+  useEffect(() => {
+    if (Array.isArray(context.costAnalyses) && context.costAnalyses.length) { setCas(context.costAnalyses.map((o) => ({ value: String(o.value), label: o.label }))); return; }
+    listCostAnalyses().then(setCas, (e) => { console.warn('[cost-analysis] cost analyses list', e); setCas([]); });
+  }, [context.costAnalyses]);
   const money = useMoney();
   const fx = context.fx;
   const fxTitle = 'Base currency ' + money.base + (money.rateText ? ' · ' + money.rateText : '') + ' · Official USD pegs (AED 3.6725, SAR 3.75).'
@@ -65,16 +70,29 @@ function CaHeader({ context, deal, costing, versionId, onSelectVersion, view, on
         </div>
       </div>
       <div className="ca-head-row2">
-        <span className="ca-country" title={context.entityName || ''}>{context.entity}</span>
+        <span aria-hidden="true" />
         <div className="ca-tabs" role="tablist" aria-label="Cost analysis views">
           {TABS.map((t) => (
             <button key={t.key} type="button" role="tab" aria-selected={view === t.key} className={'ca-tab' + (view === t.key ? ' on' : '')} onClick={() => onView(t.key)}>{t.label}</button>
           ))}
         </div>
-        <div className="ca-ccy" role="group" aria-label="Display currency" title={fxTitle}>
-          {CURRENCIES.map((c) => (
-            <button key={c.code} type="button" aria-pressed={currency === c.code} title={c.name} className={currency === c.code ? 'on' : ''} onClick={() => onCurrency(c.code)}>{c.label}</button>
-          ))}
+        <div className="ca-ccy-wrap">
+          <span className="ca-ccy-lbl">Country:</span>
+          {/* Country: comes from the deal (Estimate.Country); UAE / KSA can be changed here, which also sets the currencies offered */}
+          {onCountry && (context.countries || []).length > 1 ? (
+            <span className="ca-chip ca-country ca-country-pick" title="Quote country (from the deal). Changing it saves it on this quote and sets the currencies: UAE → AED / USD, KSA → SAR / USD.">
+              <PopSelect label="Country" className="ca-ver-trigger" minWidth={200} disabled={!!countryBusy}
+                value={String(context.estimateCountryId || context.countryId || '')} valueLabel={countryBusy ? 'Saving…' : undefined}
+                placeholder={context.entityName || context.entity || 'Country'}
+                options={context.countries.map((c) => ({ value: String(c.id), label: c.name || c.code }))}
+                onChange={(id) => String(id) !== String(context.estimateCountryId || context.countryId || '') && onCountry(String(id))} />
+            </span>
+          ) : <span className="ca-country" title={context.entityName || ''}>{context.entity}</span>}
+          <div className="ca-ccy" role="group" aria-label="Display currency" title={fxTitle}>
+            {currenciesFor(money.base).map((c) => (
+              <button key={c.code} type="button" aria-pressed={currency === c.code} title={c.name} className={currency === c.code ? 'on' : ''} onClick={() => onCurrency(c.code)}>{c.label}</button>
+            ))}
+          </div>
         </div>
       </div>
     </header>

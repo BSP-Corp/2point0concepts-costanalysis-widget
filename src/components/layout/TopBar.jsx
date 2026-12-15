@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { useThumb } from '../../lib/useThumb.js';
 import Icon from '../common/Icon.jsx';
 import { date } from '../../lib/format.js';
-import { CURRENCIES, useMoney } from '../../lib/money.js';
+import { CURRENCIES, currenciesFor, useMoney } from '../../lib/money.js';
 
 // The sample's "Sign out" is replaced by the Creator user: inside Creator the session belongs to Creator.
 // Display currency: Creator amounts are in the estimate's base currency; every amount on screen is converted with one rate.
@@ -44,7 +44,7 @@ function TopBar({ context, currency, onCurrency, onHistory, hasHistory, onBack, 
           <div className="ccy-caption"><div className="ccy-title">Display currency</div><div className="ccy-base">Base: {money.base}</div></div>
           <div className="ccy-switch" role="radiogroup" aria-label="Display currency" ref={switchRef}>
             {thumb && <span className={'ccy-thumb' + (thumb.ready ? ' is-ready' : '')} aria-hidden="true" style={thumbStyle} />}
-            {CURRENCIES.map((c) => (
+            {currenciesFor(money.base).map((c) => (
               <button key={c.code} type="button" role="radio" aria-checked={currency === c.code} aria-pressed={currency === c.code} title={c.name}
                 className={'ccy-opt' + (currency === c.code ? ' is-selected' : '')} onClick={() => onCurrency(c.code)}>
                 {c.label}

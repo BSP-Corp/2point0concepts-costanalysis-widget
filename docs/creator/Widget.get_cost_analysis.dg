@@ -74,9 +74,9 @@ map Widget.get_cost_analysis(string quo_data)
 				}
 				userMap = {"name":userName,"email":userEmail};
 				projectCountryId = "";
-				if(estimate.Deals != null)
+				if(estimate.Deals_New != null)
 				{
-					dealVersionIds = Estimate[Deals == estimate.Deals].ID.getAll();
+					dealVersionIds = Estimate[Deals_New == estimate.Deals_New].ID.getAll();
 					for each  dealProject in Project[Accepted_Estimate in dealVersionIds] sort by Added_Time desc
 					{
 						if(projectCountryId == "")
@@ -104,6 +104,40 @@ map Widget.get_cost_analysis(string quo_data)
 					}
 				}
 				contextMap = {"user":userMap,"entity":entity,"entityName":countryName.toUpperCase(),"currency":baseCurrency,"isDealOwner":isDealOwner,"countryId":projectCountryId,"currencyId":ifnull(estimate.Currency,"").toString()};
+				// 2PO-I108: header Country dropdown = Country records Index 1 (UAE) / 2 (KSA); the quote's own country is Estimate.Country
+				countryOptions = List();
+				for each  countryOpt in Country[Index_field == 1 || Index_field == 2] sort by Index_field
+				{
+					optCurrency = "AED";
+					if(countryOpt.Index_field == 2)
+					{
+						optCurrency = "SAR";
+					}
+					countryOptions.add({"id":countryOpt.ID.toString(),"name":ifnull(countryOpt.Country_Name,""),"code":ifnull(countryOpt.Country_Code,""),"currency":optCurrency});
+				}
+				contextMap.put("countries",countryOptions);
+				// Header "Cost analysis" picker: every cost analysis created from a CRM deal (latest version of each deal)
+				caOptions = List();
+				for each  caRec in Estimate[Latest_version == true && Deals_New != null] sort by Project_Reference
+				{
+					caQuoteNo = ifnull(caRec.Quote_No_Books,"").trim();
+					if(caQuoteNo == "")
+					{
+						caQuoteNo = ifnull(caRec.Quote_No,"");
+					}
+					caLabel = ifnull(caRec.Project_Reference,"").trim();
+					if(caQuoteNo != "")
+					{
+						caLabel = caLabel + " · " + caQuoteNo + " - " + ifnull(caRec.Version,"");
+					}
+					if(caRec.Customer_Name != null)
+					{
+						caLabel = caLabel + " · " + ifnull(caRec.Customer_Name.Customer_Name,"");
+					}
+					caOptions.add({"value":caRec.ID.toString(),"label":caLabel});
+				}
+				contextMap.put("costAnalyses",caOptions);
+				contextMap.put("estimateCountryId",ifnull(estimate.Country,"").toString());
 				countryTaxRate = 0.0;
 				countryTaxName = "";
 				if(estimate.Country != null)
@@ -133,9 +167,9 @@ map Widget.get_cost_analysis(string quo_data)
 					dealRef = estimate.Quote_No;
 				}
 				crmDealId = "";
-				if(estimate.Deals != null)
+				if(estimate.Deals_New != null)
 				{
-					crmDealId = estimate.Deals.toString().trim();
+					crmDealId = estimate.Deals_New.toString().trim();
 				}
 				dealMap = {"id":dealRef,"crmDealId":crmDealId,"title":ifnull(estimate.Project_Reference,""),"owner":ifnull(estimate.Deal_Owner,""),"accountName":"","site":ifnull(estimate.Project_Reference,""),"stage":ifnull(estimate.Deal_Stage,"")};
 				if(crmDealId != "" && crmDealId.isNumber())
@@ -151,12 +185,14 @@ map Widget.get_cost_analysis(string quo_data)
 							}
 							if(crmDeal.get("Account_Name") != null)
 							{
-								dealMap.put("accountName",ifnull(crmDeal.get("Account_Name").get("name"),""));
+								crmAccount = crmDeal.get("Account_Name").toMap();
+								dealMap.put("accountName",ifnull(crmAccount.get("name"),""));
 							}
 							if(crmDeal.get("Owner") != null)
 							{
-								crmOwnerEmail = ifnull(crmDeal.get("Owner").get("email"),"").trim();
-								crmOwnerName = ifnull(crmDeal.get("Owner").get("name"),"").trim();
+								crmOwner = crmDeal.get("Owner").toMap();
+								crmOwnerEmail = ifnull(crmOwner.get("email"),"").trim();
+								crmOwnerName = ifnull(crmOwner.get("name"),"").trim();
 								if((crmOwnerEmail != "" && crmOwnerEmail.equalsIgnoreCase(userEmail)) || (crmOwnerName != "" && crmOwnerName.equalsIgnoreCase(userName)))
 								{
 									contextMap.put("isDealOwner",true);
@@ -164,7 +200,8 @@ map Widget.get_cost_analysis(string quo_data)
 							}
 							if(dealMap.get("owner") == "" && crmDeal.get("Owner") != null)
 							{
-								dealMap.put("owner",ifnull(crmDeal.get("Owner").get("name"),""));
+								crmOwner = crmDeal.get("Owner").toMap();
+								dealMap.put("owner",ifnull(crmOwner.get("name"),""));
 							}
 							// live CRM stage first (Estimate.Deal_Stage is only a copy and goes stale when the stage changes in CRM)
 							if(ifnull(crmDeal.get("Stage"),"") != "")
@@ -194,9 +231,9 @@ map Widget.get_cost_analysis(string quo_data)
 				}
 				versionIds = List();
 				versionIds.add(estimate.ID);
-				if(estimate.Deals != null)
+				if(estimate.Deals_New != null)
 				{
-					for each  dealEstimate in Estimate[Deals == estimate.Deals]
+					for each  dealEstimate in Estimate[Deals_New == estimate.Deals_New]
 					{
 						if(!versionIds.contains(dealEstimate.ID))
 						{

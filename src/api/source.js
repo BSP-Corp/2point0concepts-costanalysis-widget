@@ -3,7 +3,7 @@
    creator → ZOHO.CREATOR.DATA.invokeCustomApi on GetEstimate / GetWorkPackages — see docs/FUNCTIONS_2Point0concepts.md */
 import { DATA_SOURCE, API, PROJECT_PAGE, HOME_PAGE, FROM_PROJECT_ACTION } from '../config/constants.js';
 import { BUNDLE, WORK_PACKAGES, DEAL_STAGES } from '../data/staticCostAnalysis.js';
-import { mockSkuOptions, mockVendors, mockVendorCheck } from '../data/mockSku.js';
+import { mockSkuOptions, mockVendors, mockVendorCheck, mockSkuSearch, mockProductFile } from '../data/mockSku.js';
 
 const Core = window.Core;
 const cache = new Map();   // one fetch per key per session: tab switches never refetch
@@ -125,6 +125,23 @@ export function getSkuOptions(sel) {
     : live('skuOptions', q)));
 }
 
+// 2PO-I110: the hardware list for the Model column without picking a category (list "search"): empty text = every item,
+// typed text = model number / SKU / description; 100 items per page (page 1, 2, … as the list is scrolled).
+export function searchSkus(text, page) {
+  const q = { list: 'search', search: String(text || '').trim(), page: String(page || 1), country_id: skuCountry };
+  return cached('skusearch:' + JSON.stringify(q), () => (DATA_SOURCE === 'static'
+    ? new Promise((res) => setTimeout(() => res(mockSkuSearch(q)), 150))
+    : live('skuOptions', q)));
+}
+
+// An item's Spec Sheet / Certifications file (hardware list) → { name, content (base64) }. Never cached (files can be large).
+export function getProductFile(productId, field) {
+  const q = { list: 'file', product_id: String(productId || ''), field: String(field || '') };
+  return DATA_SOURCE === 'static'
+    ? new Promise((res) => setTimeout(() => res(mockProductFile(q)), 150))
+    : live('skuOptions', q);
+}
+
 // Right after a vendor is picked: does it have a Zoho Books ID for the quote's organization? (list "vendor_check", never cached)
 export function checkVendorBooks(vendorId) {
   const q = { list: 'vendor_check', vendor_id: String(vendorId || ''), country_id: skuCountry };
@@ -154,6 +171,10 @@ export function saveVersion(payload) {
   if (DATA_SOURCE === 'static') {
     const e = payload.estimate;
     console.log('[cost-analysis] static saveVersion payload', payload);
+    if (e.action === 'country') {   // sample data: the quote's country and base currency follow the choice (as Widget.createupdateestimate does)
+      const c = (BUNDLE.context.countries || []).find((x) => String(x.id) === String(e.country_id));
+      if (c) Object.assign(BUNDLE.context, { estimateCountryId: c.id, countryId: c.id, currency: c.currency, entity: c.currency === 'SAR' ? 'SAUDI' : 'UAE', entityName: c.name.toUpperCase(), tax: c.currency === 'SAR' ? { rate: 15, name: 'VAT 15%' } : { rate: 5, name: 'VAT 5%' }, fx: { ...BUNDLE.context.fx, base: c.currency } });
+    }
     if (e.action === 'status') {   // sample data keeps the new status and applies the same rules as Creator
       const qs = BUNDLE.costing.quotes || [];
       const target = qs.find((q) => String(q.versionId) === String(e.estimate_id));
@@ -166,7 +187,7 @@ export function saveVersion(payload) {
     }
     return new Promise((res) => setTimeout(() => res({
       status: 'success', action: e.action,
-      estimate_id: e.action === 'update' || e.action === 'status' ? e.estimate_id : 'NEW_' + Date.now(),
+      estimate_id: e.action === 'update' || e.action === 'status' || e.action === 'country' ? e.estimate_id : 'NEW_' + Date.now(),
       version: e.action === 'create' ? e.next_version_hint : e.action === 'duplicate' ? 'V.1' : e.version_hint,
       quote_no: e.action === 'duplicate' ? 'QT-26-0099' : '',
       deal_id: e.duplicate ? e.duplicate.deal_id : '',

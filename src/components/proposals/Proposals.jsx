@@ -28,7 +28,7 @@ function Dl({ label, title, run, disabled }) {
 /* Proposals (ops-app-ux DealHeader): one row per quote version — Version · Downloads · Date · Expiry · Total · Status.
    The selected version is highlighted; its status list is the Creator Quotation statuses (Approve / Decline ask first).
    A version without a saved quote offers Generate Quote (BOQ, Milestones and Scope must be ready; deal owner only). */
-function Proposals({ costing, deal, context, summary, selectedVersionId, onSelectVersion, onDownloadQuote, onChangeQuoteStatus, statusBusy, onGenerateQuote, onDownloadBoq, onOpenProject, locked }) {
+function Proposals({ costing, deal, context, summary, selectedVersionId, onSelectVersion, onDownloadQuote, onChangeQuoteStatus, statusBusy, onGenerateQuote, onDownloadBoq, onDownloadTechnical, onOpenProject, locked }) {
   const money = useMoney();
   const r = costing.readiness;
   const quotes = [...costing.quotes].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -91,6 +91,7 @@ function Proposals({ costing, deal, context, summary, selectedVersionId, onSelec
                   <td><span className="ca-dls">
                     <Dl label="Quote" title={'Download ' + q.quoteNumber + ' as PDF'} run={() => onDownloadQuote(q)} />
                     {onDownloadBoq && <Dl label="BOQ" title={'Download the unpriced BOQ of ' + (v ? versionNameOf(v) : 'V' + q.version)} run={() => onDownloadBoq(q.versionId)} />}
+                    {onDownloadTechnical && <Dl label="Technical" title={'Download the Technical Proposal of ' + (v ? versionNameOf(v) : 'V' + q.version) + ' with each item\'s Spec Sheet and Certifications'} run={() => onDownloadTechnical(q.versionId)} />}
                   </span></td>
                   <td className="ca-muted">{dateTime(q.createdAt)}</td>
                   <td className="ca-muted">{q.expiryDate ? date(q.expiryDate) : '—'}</td>

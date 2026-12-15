@@ -7,6 +7,7 @@ import { useLineFields, isIncomplete } from './lineFields.jsx';
 import { DeleteButton } from './WpCard.jsx';
 import { createPortal } from 'react-dom';
 import ScopeDev from './ScopeDev.jsx';
+import DocLink from './DocLink.jsx';
 
 /* Work Packages as one editable sheet: every Cost Line Item shows all its details in the main view and is edited in place
    (no popup). A row shows its values; clicking a cell turns that row into the same controls the line editor used
@@ -22,6 +23,9 @@ const COLS = [
   { key: 'sku', label: 'SKU #', w: 130, pick: true, show: (l) => l.sku || l.skuName },
   { key: 'description', label: 'Item Description', w: 300, show: (l) => l.description },
   { key: 'uom', label: 'Unit of Measurement', w: 150, pick: true, show: (l) => l.uom },
+  // Item documents from the hardware list (read-only; a click downloads the file)
+  { key: 'spec', label: 'Spec Sheet', w: 150, ro: true, doc: 'specSheet', field: 'Spec_Sheet' },
+  { key: 'cert', label: 'Certifications', w: 150, ro: true, doc: 'certifications', field: 'Certifications' },
   { key: 'qty', label: 'Qty', w: 80, n: true, edit: true },
   { key: 'markup', label: 'Mark Up', w: 76, n: true, edit: true, show: (l) => pct(l.markup) },
   { key: 'unitCost', label: 'Unit Cost', w: 104, n: true, money: (l) => l.unitCost },
@@ -42,6 +46,7 @@ const readHidden = () => { try { localStorage.removeItem(HIDE_KEY); } catch (e) 
 // One cell as shown when the row is not being edited.
 function ShowCell({ c, l, m, money }) {
   if (c.key === 'margin') { const b = marginBand(m.margin); return <span className={'lg-mg tone-' + (b ? b.key : 'none')}>{pct(m.margin)}</span>; }
+  if (c.doc) return <DocLink productId={l.productId || (l.ids && l.ids.sku)} value={l[c.doc]} field={c.field} />;
   if (c.money) return money.fmt(c.money(l, m));
   if (c.key === 'qty') return <>{l.quantity}</>;
   const v = c.show ? c.show(l) : '';
@@ -126,7 +131,19 @@ function NameInput({ wp, onRename, readOnly }) {
   );
 }
 
-function Group({ g, cols, span, closed, onToggle, money, liveId, focusCol, flash, readOnly, onOpen, onAdd, onEdit, onPatch, onRemove, onRevert, onRename, onRemovePackage }) {
+// Drag preview: a labelled card follows the pointer instead of the browser's faint row snapshot.
+function dragGhost(e, text) {
+  try {
+    const el = document.createElement('div');
+    el.className = 'lg-ghost';
+    el.textContent = text;
+    document.body.appendChild(el);
+    e.dataTransfer.setDragImage(el, 16, 16);
+    setTimeout(() => el.remove(), 0);
+  } catch (err) { /* browser default preview */ }
+}
+
+function Group({ g, cols, span, closed, onToggle, money, liveId, focusCol, flash, readOnly, onOpen, onAdd, onEdit, onPatch, onRemove, onRevert, onRename, onRemovePackage, drag }) {
   const { wp, lines } = g;
   const t = useMemo(() => workPackageTotals(lines), [lines]);
   const band = marginBand(t.margin);
@@ -141,6 +158,18 @@ function Group({ g, cols, span, closed, onToggle, money, liveId, focusCol, flash
     <tr className="lg-group">
       <td colSpan={1 + lead}>
         <div className="lg-group-in">
+          {drag && (
+            <span className="lg-grip" draggable title="Drag to reorder this AV package" aria-label={'Reorder AV package ' + wp.name} role="button" tabIndex={0}
+              onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', wp.id); } catch (err) { /* IE */ } dragGhost(e, code + ' · ' + (wp.name || 'AV package') + ' · ' + lines.length + ' line(s)'); drag.start(wp.id); }}
+              onDragEnd={() => drag.end()}
+              onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); drag.step(wp.id, e.key === 'ArrowUp' ? -1 : 1); } }}>⋮⋮</span>
+          )}
+          {drag && (
+            <span className="lg-move">
+              <button type="button" disabled={drag.first === wp.id} onClick={() => drag.step(wp.id, -1)} title="Move this AV package up" aria-label={'Move ' + wp.name + ' up'}>▲</button>
+              <button type="button" disabled={drag.last === wp.id} onClick={() => drag.step(wp.id, 1)} title="Move this AV package down" aria-label={'Move ' + wp.name + ' down'}>▼</button>
+            </span>
+          )}
           <span className="lg-code">{code}</span>
           <NameInput wp={wp} onRename={onRename} readOnly={readOnly} />
           <button type="button" className={'lg-toggle' + (closed ? ' is-closed' : '')} onClick={() => onToggle(wp.id)} aria-expanded={!closed}
@@ -214,7 +243,7 @@ function ColumnsMenu({ hidden, setHidden }) {
   );
 }
 
-function LineGrid({ groups, flash, readOnly, newPackage, onAddLine, onEditLine, onPatchLine, onRemoveLine, onCancelEdit, onRenamePackage, onRemovePackage }) {
+function LineGrid({ groups, flash, readOnly, newPackage, onAddLine, onEditLine, onPatchLine, onRemoveLine, onCancelEdit, onRenamePackage, onRemovePackage, onReorderPackage }) {
   const money = useMoney();
   const [hidden, setHiddenState] = useState(readHidden);
   const setHidden = (fn) => setHiddenState((h) => { return typeof fn === "function" ? fn(h) : fn; });
@@ -226,6 +255,15 @@ function LineGrid({ groups, flash, readOnly, newPackage, onAddLine, onEditLine, 
   // Add line: the new line opens for editing as soon as it is in the list.
   const pending = useRef(null);
   const lineIds = groups.map((g) => g.lines.map((l) => l.id).join(',')).join('|');
+  // Drag-and-drop reorder of AV packages (2PO-I110): drop a package header on another one; ↑/↓ on the grip moves it by one.
+  const [dragId, setDragId] = useState('');
+  const [overId, setOverId] = useState('');
+  const drag = readOnly || !onReorderPackage || groups.length < 2 ? null : {
+    id: dragId, over: overId, first: groups[0].wp.id, last: groups[groups.length - 1].wp.id, start: setDragId, setOver: (id) => id !== overId && setOverId(id),
+    end: () => { setDragId(''); setOverId(''); },
+    drop: (id) => { if (dragId && dragId !== id) onReorderPackage(dragId, id); setDragId(''); setOverId(''); },
+    step: (id, d) => { const i = groups.findIndex((g) => g.wp.id === id); const t = groups[i + d]; if (t) onReorderPackage(id, t.wp.id); }
+  };
   useEffect(() => {
     const job = pending.current;
     if (!job) return;
@@ -265,13 +303,21 @@ function LineGrid({ groups, flash, readOnly, newPackage, onAddLine, onEditLine, 
               <th className="lg-edit-th">Edit</th>
             </tr>
           </thead>
-          <tbody>
-            {groups.map((g) => (
-              <Group key={g.wp.id} g={g} cols={cols} span={cols.length + 1} closed={!!closed[g.wp.id]} onToggle={(id) => setClosed((c) => ({ ...c, [id]: !c[id] }))}
+          {groups.map((g, gi) => {
+            // The whole package (header + lines) is a drop zone; the blue bar shows where it will land.
+            const from = drag && drag.id ? groups.findIndex((x) => x.wp.id === drag.id) : -1;
+            const isOver = !!drag && drag.over === g.wp.id && drag.id !== g.wp.id;
+            const cls = 'lg-pkg' + (drag && drag.id === g.wp.id ? ' is-drag' : '') + (isOver ? (from < gi ? ' is-drop-after' : ' is-drop-before') : '') + (drag && drag.id ? ' is-dragging' : '');
+            return (
+            <tbody key={g.wp.id} className={cls}
+              onDragOver={drag ? (e) => { if (drag.id) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; drag.setOver(g.wp.id); } } : undefined}
+              onDrop={drag ? (e) => { e.preventDefault(); drag.drop(g.wp.id); } : undefined}>
+              <Group g={g} cols={cols} span={cols.length + 1} closed={!!closed[g.wp.id]} onToggle={(id) => setClosed((c) => ({ ...c, [id]: !c[id] }))}
                 money={money} liveId={live.id} focusCol={live.col} flash={flash} readOnly={readOnly} onOpen={(id, col) => setLive({ id, col })} onAdd={add}
-                onEdit={onEditLine} onPatch={onPatchLine} onRemove={onRemoveLine} onRevert={onCancelEdit} onRename={onRenamePackage} onRemovePackage={onRemovePackage} />
-            ))}
-          </tbody>
+                onEdit={onEditLine} onPatch={onPatchLine} onRemove={onRemoveLine} onRevert={onCancelEdit} onRename={onRenamePackage} onRemovePackage={onRemovePackage} drag={drag} />
+            </tbody>
+            );
+          })}
         </table>
       </div>
       <div className="wp-foot muted small">
