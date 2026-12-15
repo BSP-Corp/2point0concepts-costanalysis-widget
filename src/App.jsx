@@ -779,8 +779,7 @@ export default function App({ Layout }) {
           )}
           {view === 'logistics' && (
             <div className="ca-stack">
-              <DevNotice title="Logistics" text="Logistics is new and still in development. Shipments, local transport and the allocation per work package already save to Zoho Creator; forwarder RFQs and quotes come next." />
-              <LogisticsView key={versionId} wps={wpsView} readOnly={versionApproved} />
+              <LogisticsView key={versionId} wps={wpsView} readOnly={versionApproved} estimateId={versionId} />
             </div>
           )}
           {visited.terms && (

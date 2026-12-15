@@ -4,6 +4,7 @@
 import { DATA_SOURCE, API, ROUTER_API, PROJECT_PAGE, HOME_PAGE, FROM_PROJECT_ACTION } from '../config/constants.js';
 import { BUNDLE, WORK_PACKAGES, DEAL_STAGES } from '../data/staticCostAnalysis.js';
 import { mockSkuOptions, mockVendors, mockVendorCheck, mockSkuSearch, mockProductFile } from '../data/mockSku.js';
+import { mockLogisticsGet, mockLogisticsSave, mockLogisticsUpload } from '../data/mockLogistics.js';
 
 const Core = window.Core;
 const cache = new Map();   // one fetch per key per session: tab switches never refetch
@@ -187,6 +188,31 @@ export function getVendors(search, page, cursor) {
 export function syncBoq(estimateId) {
   if (DATA_SOURCE === 'static') return Promise.resolve({ status: 'success', estimate_id: String(estimateId), created: 0, updated: 0, deleted: 0 });
   return live('syncBoq', { estimate_id: String(estimateId) });
+}
+
+// ---- Logistics tab (Widget.logistics through the router; never cached: rates and shipments change from other screens) ----
+export function getLogistics(estimateId, lines) {
+  return DATA_SOURCE === 'static' ? mockLogisticsGet(lines) : live('logistics', { action: 'get', estimate_id: String(estimateId) });
+}
+// action: save_shipment | save_line_customs | save_rates | transport_save | transport_delete | fee_save | fee_delete | doc_add | doc_delete
+export function saveLogistics(estimateId, action, body) {
+  const q = { ...body, action, estimate_id: String(estimateId) };
+  return DATA_SOURCE === 'static' ? mockLogisticsSave(q) : live('logisticsSave', q);
+}
+// File of a shipment (forwarder quote) or of a Logistics_Document → { name, content: base64 }
+export function getLogisticsFile(estimateId, kind, id) {
+  const q = { action: 'file', kind, id: String(id), estimate_id: String(estimateId) };
+  return DATA_SOURCE === 'static' ? Promise.resolve({ status: 'error', message: 'No files in the sample data' }) : live('logistics', q);
+}
+// Puts a file into an upload-file field of a record (Widget SDK v2 FILE API; app and environment are filled in by the SDK).
+export function uploadLogisticsFile(report, id, field, file) {
+  if (DATA_SOURCE === 'static') return mockLogisticsUpload(String(id), file);
+  const F = window.ZOHO && window.ZOHO.CREATOR && window.ZOHO.CREATOR.FILE;
+  if (!F || !F.uploadFile) return Promise.reject(new Error('File upload is not available in this Creator page'));
+  return F.uploadFile({ report_name: report, id: String(id), field_name: field, file }).then((r) => {
+    if (r && r.code !== undefined && r.code !== 3000) throw new Error((r.message || 'Upload failed') + ' (' + r.code + ')');
+    return r;
+  });
 }
 
 // Version control: {"estimate":{…}} → Widget.createupdateestimate. Never cached.

@@ -80,7 +80,10 @@ export const API = {
   syncBoq: { name: 'Widget_Sync_BOQ', fn: 'Widget.sync_boq', method: 'POST', param: 'estimate_id', publicKey: '', route: 'sync_boq' },
   skuOptions: { name: 'Widget_Get_Option_SKU_Included_ALL', fn: 'Widget.get_sku_options', method: 'GET', param: 'quo_data', publicKey: '', route: 'get_sku_options' },
   // Version control: your existing Widget.createupdateestimate(string response). Body {"estimate":{action:"create"|"update",…}}
-  saveVersion: { name: 'Widget_Create_Update_Quote', fn: 'Widget.createupdateestimate', method: 'POST', param: 'response', publicKey: '', route: 'createupdateestimate' }
+  saveVersion: { name: 'Widget_Create_Update_Quote', fn: 'Widget.createupdateestimate', method: 'POST', param: 'response', publicKey: '', route: 'createupdateestimate' },
+  // Logistics tab (docs/creator/Widget.logistics.dg): "get" / "file" read through GET, every save through POST.
+  logistics: { name: 'Widget_Logistics', fn: 'Widget.logistics', method: 'GET', param: 'quo_data', publicKey: '', route: 'logistics' },
+  logisticsSave: { name: 'Widget_Logistics', fn: 'Widget.logistics', method: 'POST', param: 'quo_data', publicKey: '', route: 'logistics' }
 };
 
 // User-facing messages for version control (technical details go to the console only).
