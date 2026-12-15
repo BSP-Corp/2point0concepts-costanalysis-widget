@@ -1,7 +1,7 @@
 /* Single data entry point. Components never know where data comes from.
    static  → returns the static contracts (no artificial delay = no lag)
    creator → ZOHO.CREATOR.DATA.invokeCustomApi on GetEstimate / GetWorkPackages — see docs/FUNCTIONS_2Point0concepts.md */
-import { DATA_SOURCE, API, PROJECT_PAGE, HOME_PAGE, FROM_PROJECT_ACTION } from '../config/constants.js';
+import { DATA_SOURCE, API, ROUTER_API, PROJECT_PAGE, HOME_PAGE, FROM_PROJECT_ACTION } from '../config/constants.js';
 import { BUNDLE, WORK_PACKAGES, DEAL_STAGES } from '../data/staticCostAnalysis.js';
 import { mockSkuOptions, mockVendors, mockVendorCheck, mockSkuSearch, mockProductFile } from '../data/mockSku.js';
 
@@ -50,18 +50,20 @@ function describeError(name, e) {
 
 function live(apiKey, data) {
   const api = API[apiKey];
-  const value = JSON.stringify(data);
-  const cfg = { api_name: api.name, http_method: api.method };
+  // Every call goes to Widget.cost_analysis_api through the Custom API of its own method; "fn" picks the function.
+  const value = JSON.stringify({ fn: api.route, data });
+  const routerName = ROUTER_API.names[api.method];
+  const cfg = { api_name: routerName, http_method: api.method };
   // GET/DELETE → query_params as a ready query STRING: the SDK appends it verbatim after "?"
   // (an object becomes "?[object Object]" → the function receives no quo_data). POST/PUT → payload object.
-  if (api.method === 'GET' || api.method === 'DELETE') cfg.query_params = api.param + '=' + encodeURIComponent(value);
-  else cfg.payload = { [api.param]: value };
-  if (api.publicKey) cfg.public_key = api.publicKey;
+  if (api.method === 'GET' || api.method === 'DELETE') cfg.query_params = ROUTER_API.param + '=' + encodeURIComponent(value);
+  else cfg.payload = { [ROUTER_API.param]: value };
+  if (ROUTER_API.publicKey) cfg.public_key = ROUTER_API.publicKey;
   // Full technical trace for developers (console); the UI only ever shows a plain message.
   const trace = (label, extra) => {
     try {
       console.groupCollapsed('[cost-analysis] ' + label + ' · ' + api.name + ' (' + (api.fn || '?') + ')');
-      console.log('function:', api.fn, '| custom API:', api.name, '| method:', api.method, '| action:', (data && (data.action || (data.estimate && data.estimate.action))) || '-');
+      console.log('function:', api.fn, '| custom API:', routerName, '| method:', api.method, '| fn:', api.route, '| action:', (data && (data.action || (data.estimate && data.estimate.action))) || '-');
       console.log('request:', cfg);
       console.log('payload:', data);
       Object.keys(extra).forEach((k) => console.log(k + ':', extra[k]));
@@ -69,7 +71,7 @@ function live(apiKey, data) {
     } catch (x) { /* logging must never break the call */ }
   };
   return window.ZOHO.CREATOR.DATA.invokeCustomApi(cfg)
-    .catch((e) => { trace('request failed', { error: e }); const err = new Error(describeError(api.name, e)); err.code = 'HTTP'; throw err; })
+    .catch((e) => { trace('request failed', { error: e }); const err = new Error(describeError(routerName + ' → ' + api.fn, e)); err.code = 'HTTP'; throw err; })
     .then((r) => {
       const o = unwrap(r);
       if (!o || o.status !== 'success') {
@@ -79,12 +81,12 @@ function live(apiKey, data) {
           // Raw Deluge errors ("Error at line : 0, Invalid Connection") are never shown to users as-is.
           const plain = /invalid connection/i.test(raw) ? 'Could not reach Zoho CRM right now. Please try again in a moment; if it keeps happening, contact your admin (CRM connection).'
             : /^Error at line/i.test(raw) ? 'Something went wrong while processing this request. Please try again; if it keeps happening, contact your admin.' : '';
-          const err = new Error(plain || (api.name + ': ' + (o.code ? o.code + ' · ' : '') + (raw || 'error')));
+          const err = new Error(plain || (api.fn + ': ' + (o.code ? o.code + ' · ' : '') + (raw || 'error')));
           err.code = o.code || 'ERROR';            // e.g. NOT_FOUND — lets the UI pick a user-friendly message
           err.response = r;
           throw err;
         }
-        throw new Error(describeError(api.name, r));
+        throw new Error(describeError(routerName + ' → ' + api.fn, r));
       }
       if (api === API.saveVersion) trace('success', { response: r });
       return o;

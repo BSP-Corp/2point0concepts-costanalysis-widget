@@ -1,0 +1,58 @@
+map Widget.cost_analysis_api(string quo_data)
+{
+	// Cost Analysis widget: the ONE function behind the Custom APIs Widget_Cost_Analysis_GET / _POST / _PUT / _DELETE (OAuth2, all users).
+	// Request from the widget (any method, parameter quo_data): {"fn":"<function>","data":{...request of that function...}}
+	// Each branch passes "data" (as text) to the existing function and returns its answer unchanged.
+	response = Map();
+	try
+	{
+		req_map = Map();
+		if(quo_data != null && quo_data.trim() != "")
+		{
+			req_map = quo_data.trim().toMap();
+		}
+		fn_name = ifnull(req_map.get("fn"),"").toString().trim();
+		data_text = "{}";
+		if(req_map.get("data") != null)
+		{
+			data_text = req_map.get("data").toString();
+		}
+		if(fn_name == "get_cost_analysis")
+		{
+			response = thisapp.Widget.get_cost_analysis(data_text);
+		}
+		else if(fn_name == "get_work_packages")
+		{
+			response = thisapp.Widget.get_work_packages(data_text);
+		}
+		else if(fn_name == "get_sku_options")
+		{
+			response = thisapp.Widget.get_sku_options(data_text);
+		}
+		else if(fn_name == "deal_stage")
+		{
+			response = thisapp.Widget.deal_stage(data_text);
+		}
+		else if(fn_name == "terms")
+		{
+			response = thisapp.Widget.terms(data_text);
+		}
+		else if(fn_name == "createupdateestimate")
+		{
+			response = thisapp.Widget.createupdateestimate(data_text);
+		}
+		else if(fn_name == "sync_boq")
+		{
+			response = thisapp.Widget.sync_boq(data_text);
+		}
+		else
+		{
+			response = {"status":"error","code":"UNKNOWN_FN","message":"Unknown function: " + fn_name};
+		}
+	}
+	catch (e)
+	{
+		response = {"status":"error","code":"EXCEPTION","message":e.toString()};
+	}
+	return response;
+}

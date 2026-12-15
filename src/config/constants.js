@@ -52,21 +52,29 @@ export const DATA_SOURCE = 'creator';
 // Creator Custom APIs (Microservices). GET, OAuth2, user scope All users, ONE query param `quo_data` = JSON {"ID":"<Estimate ID>"}.
 // Response is wrapped by Creator: {code:3000, result:{status, …}} — unwrapped in api/source.js.
 // publicKey stays '' with OAuth2 (the widget calls as the logged-in Creator user; no key in the bundle).
+// ONE Creator function for the whole widget, Widget.cost_analysis_api (docs/creator/Widget.cost_analysis_api.dg),
+// behind one Custom API per HTTP method (a Custom API has a single method): all OAuth2, all users, one parameter
+// `quo_data` = JSON {"fn":"<route>","data":{…request of that function…}}; the function picks "fn" (if / else if).
+export const ROUTER_API = {
+  fn: 'Widget.cost_analysis_api', param: 'quo_data', publicKey: '',
+  names: { GET: 'Widget_Cost_Analysis_GET', POST: 'Widget_Cost_Analysis_POST', PUT: 'Widget_Cost_Analysis_PUT', DELETE: 'Widget_Cost_Analysis_DELETE' }
+};
+// The functions behind ROUTER_API (route = "fn" value, method = which of the 4 Custom APIs). name = old Custom API, messages only.
 export const API = {
-  bundle: { name: 'Widget_Get_Cost_analysis', fn: 'Widget.get_cost_analysis', method: 'GET', param: 'quo_data', publicKey: '' },      // Widget.get_cost_analysis
-  workPackages: { name: 'Widget_Get_Work_packages', fn: 'Widget.get_work_packages', method: 'GET', param: 'quo_data', publicKey: '' }, // Widget.get_work_packages
+  bundle: { name: 'Widget_Get_Cost_analysis', fn: 'Widget.get_cost_analysis', method: 'GET', param: 'quo_data', publicKey: '', route: 'get_cost_analysis' },      // Widget.get_cost_analysis
+  workPackages: { name: 'Widget_Get_Work_packages', fn: 'Widget.get_work_packages', method: 'GET', param: 'quo_data', publicKey: '', route: 'get_work_packages' }, // Widget.get_work_packages
   // Pipeline stage: {"ID","action":"list"} → CRM Deals Stage picklist; {"ID","action":"update","stage"} → CRM deal + Estimate.Deal_Stage
   // Terms & Conditions: Widget.terms(string quo_data) — {ID, action:get|template|save, …} (docs/creator/Widget.terms.dg)
-  terms: { name: 'Widget_Terms', fn: 'Widget.terms', method: 'POST', param: 'quo_data', publicKey: '' },
-  dealStage: { name: 'Widget_Deal_Stage', fn: 'Widget.deal_stage', method: 'POST', param: 'quo_data', publicKey: '' },           // Widget.deal_stage
+  terms: { name: 'Widget_Terms', fn: 'Widget.terms', method: 'POST', param: 'quo_data', publicKey: '', route: 'terms' },
+  dealStage: { name: 'Widget_Deal_Stage', fn: 'Widget.deal_stage', method: 'POST', param: 'quo_data', publicKey: '', route: 'deal_stage' },           // Widget.deal_stage
   // Cascading Category → Type → Brand → Model → SKU options: Widget.get_sku_options(string quo_data)
   // in {"category_id","type_id","brand_id","model"} → out {selected, categories, types, brands, models, skus}
   // BOQ create / update / delete for one Estimate: Widget.sync_boq(string estimate_id) — body {"estimate_id":"<Estimate ID>"}.
   // Normally run by Widget.createupdateestimate itself; the widget calls this API only when the save reply shows the sync did not run.
-  syncBoq: { name: 'Widget_Sync_BOQ', fn: 'Widget.sync_boq', method: 'POST', param: 'estimate_id', publicKey: '' },
-  skuOptions: { name: 'Widget_Get_Option_SKU_Included_ALL', fn: 'Widget.get_sku_options', method: 'GET', param: 'quo_data', publicKey: '' },
+  syncBoq: { name: 'Widget_Sync_BOQ', fn: 'Widget.sync_boq', method: 'POST', param: 'estimate_id', publicKey: '', route: 'sync_boq' },
+  skuOptions: { name: 'Widget_Get_Option_SKU_Included_ALL', fn: 'Widget.get_sku_options', method: 'GET', param: 'quo_data', publicKey: '', route: 'get_sku_options' },
   // Version control: your existing Widget.createupdateestimate(string response). Body {"estimate":{action:"create"|"update",…}}
-  saveVersion: { name: 'Widget_Create_Update_Quote', fn: 'Widget.createupdateestimate', method: 'POST', param: 'response', publicKey: '' }
+  saveVersion: { name: 'Widget_Create_Update_Quote', fn: 'Widget.createupdateestimate', method: 'POST', param: 'response', publicKey: '', route: 'createupdateestimate' }
 };
 
 // User-facing messages for version control (technical details go to the console only).
