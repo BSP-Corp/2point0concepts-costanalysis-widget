@@ -451,87 +451,11 @@ map Widget.logistics(string quo_data)
 			{
 				other_in = rates.get("other").toString().toJSONList();
 			}
+			// Master template (Developer Parameters) is read-only from the widget
 			if(scope == "master")
 			{
-				dp_rec = Developer_Parameters[ID != 0];
-				if(dp_rec.count() == 0)
-				{
-					err_code = "NOT_FOUND";
-					err_msg = "No Developer Parameters record";
-				}
-				else
-				{
-					// Grids: delete the old rows, then add the new ones (same pattern as Widget.terms)
-					old_mf = List();
-					for each x_mf in dp_rec.Freight_Rates
-					{
-						old_mf.add(x_mf);
-					}
-					for each y_mf in old_mf
-					{
-						dp_rec.Freight_Rates.delete(y_mf);
-					}
-					for each j_mf in freight_in
-					{
-						v_mf = j_mf.toMap();
-						r_mf = Developer_Parameters.Freight_Rates();
-						r_mf.Mode=ifnull(v_mf.get("mode"),"").toString();
-						r_mf.Rate_Per_Kg=ifnull(v_mf.get("rate"),"0").toString().toDecimal();
-						dp_rec.Freight_Rates.insert(r_mf);
-					}
-					old_me = List();
-					for each x_me in dp_rec.Logistics_Fees
-					{
-						old_me.add(x_me);
-					}
-					for each y_me in old_me
-					{
-						dp_rec.Logistics_Fees.delete(y_me);
-					}
-					for each j_me in fees_in
-					{
-						v_me = j_me.toMap();
-						r_me = Developer_Parameters.Logistics_Fees();
-						r_me.Fee=ifnull(v_me.get("fee"),"").toString();
-						r_me.Air_Rate=ifnull(v_me.get("air"),"0").toString().toDecimal();
-						r_me.Sea_Rate=ifnull(v_me.get("sea"),"0").toString().toDecimal();
-						r_me.Free_Zone_Rate=ifnull(v_me.get("fz"),"0").toString().toDecimal();
-						r_me.Sort=ifnull(v_me.get("sort"),"0").toString().toDecimal();
-						dp_rec.Logistics_Fees.insert(r_me);
-					}
-					old_mz = List();
-					for each x_mz in dp_rec.Local_Transport
-					{
-						old_mz.add(x_mz);
-					}
-					for each y_mz in old_mz
-					{
-						dp_rec.Local_Transport.delete(y_mz);
-					}
-					for each j_mz in zones_in
-					{
-						v_mz = j_mz.toMap();
-						r_mz = Developer_Parameters.Local_Transport();
-						r_mz.Zone=ifnull(v_mz.get("zone"),"").toString();
-						r_mz.Cities=ifnull(v_mz.get("cities"),"").toString();
-						r_mz.Rate=ifnull(v_mz.get("rate"),"0").toString().toDecimal();
-						dp_rec.Local_Transport.insert(r_mz);
-					}
-					// Other settings: change the value of each row in place (keeps its units)
-					for each x_mo in dp_rec.Other_Settings
-					{
-						for each j_mo in other_in
-						{
-							v_mo = j_mo.toMap();
-							if(ifnull(v_mo.get("setting"),"").toString() == x_mo.Setting)
-							{
-								x_mo.Value_field=ifnull(v_mo.get("value"),"0").toString().toDecimal();
-							}
-						}
-					}
-					response.put("status","success");
-					response.put("scope","master");
-				}
+				err_code = "READ_ONLY";
+				err_msg = "The master template is read-only";
 			}
 			else
 			{

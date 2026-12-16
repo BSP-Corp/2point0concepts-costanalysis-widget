@@ -32,19 +32,20 @@ function T({ value, onSave, disabled, placeholder }) {
 }
 
 /* Rates & fees: "This deal" edits the quote's Logistics record (changes apply to this deal only, shipments recalculate);
-   "Master template" edits Developer Parameters (the rates every new deal starts with). */
+   "Master template" only shows Developer Parameters (the rates every new deal starts with) — read-only here. */
 function LogisticsRates({ data, estimateId, readOnly, onSaved, onError, onPatch }) {
   const [scope, setScope] = useState('deal');
   const [saving, setSaving] = useState(false);
   const rates = normalise(scope === 'deal' ? data.deal : data.master);
-  const ro = readOnly && scope === 'deal';
+  const ro = scope === 'master' || readOnly;   // the master template is never edited from the widget
 
   const commit = (next) => {
+    if (scope !== 'deal') return;
     const key = scope === 'deal' ? 'deal' : 'master';
     onPatch((d) => ({ ...d, [key]: { ...d[key], ...next } }));
     setSaving(true);
-    saveLogistics(estimateId, 'save_rates', { scope, rates: next })
-      .then(() => (scope === 'deal' ? onSaved() : null), onError)
+    saveLogistics(estimateId, 'save_rates', { scope: 'deal', rates: next })
+      .then(() => onSaved(), onError)
       .finally(() => setSaving(false));
   };
   const set = (part, i, field, value) => commit({ ...rates, [part]: rates[part].map((r, k) => (k === i ? { ...r, [field]: value } : r)) });
@@ -56,12 +57,12 @@ function LogisticsRates({ data, estimateId, readOnly, onSaved, onError, onPatch 
   return (
     <div className="lg-rates">
       <div className="lg-edit">
-        <b>Editing</b>
+        <b>{scope === 'deal' ? 'Editing' : 'Viewing'}</b>
         <span className="lg-seg is-dark">
           <button type="button" className={scope === 'deal' ? 'is-on' : ''} onClick={() => setScope('deal')}>This deal</button>
           <button type="button" className={scope === 'master' ? 'is-on' : ''} onClick={() => setScope('master')}>Master template</button>
         </span>
-        <span>{scope === 'deal' ? <>Changes apply to this deal only. Use <b>Master template</b> to update the rates every new deal starts with.</> : 'Changes update the rates every new deal starts with. Deals already started keep their own rates.'}</span>
+        <span>{scope === 'deal' ? 'Changes apply to this deal only.' : 'Read-only: the rates every new deal starts with (Developer Parameters).'}</span>
         {saving && <span className="lg-saving">Saving…</span>}
       </div>
       <div className="lg-rgrid">
