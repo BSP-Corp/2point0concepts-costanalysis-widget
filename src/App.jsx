@@ -602,16 +602,7 @@ export default function App({ Layout }) {
   const changeQuoteStatus = useCallback((quote, status, customerPo) => {
     if (statusBusy || saving) return;
     setStatusBusy(quote.versionId);
-    // Quote Submitted / Approve / Accept need saved line items on that version (Creator checks it too: code NO_LINES)
-    const vid = String(quote.versionId);
-    const savedLines = !isApprovedStatus(status) && !/submit/i.test(String(status || '')) ? Promise.resolve(1)
-      : vid === String(versionId) && wps ? Promise.resolve((wps.lines || []).length)
-        : getWorkPackages(vid).then((w) => ((w && w.lines) || []).length, () => 1);   // unreadable → let Creator decide
-    savedLines.then((n) => {
-      if (n > 0) return true;
-      const e = new Error('NO_LINES'); e.code = 'NO_LINES'; throw e;
-    })
-    .then(() => saveVersion({ estimate: { action: 'status', estimate_id: String(quote.versionId), status, version_hint: quote.quoteNumber, ...(customerPo ? { customer_po_no: String(customerPo) } : {}) } }))
+    saveVersion({ estimate: { action: 'status', estimate_id: String(quote.versionId), status, version_hint: quote.quoteNumber, ...(customerPo ? { customer_po_no: String(customerPo) } : {}) } })
       .then((r) => {
         ensureBoq(String(quote.versionId), r);   // accepted / declined versions change the BOQ statuses
         // Show the new status everywhere at once (version list + dropdown); the refresh below re-reads it from Creator.
@@ -624,10 +615,10 @@ export default function App({ Layout }) {
         console.error('[cost-analysis] quote status update failed', { quote: quote.quoteNumber, status, code: err && err.code, response: err && err.response, error: err });
         setStatusBusy('');
         const code = err && err.code;
-        setToast({ tone: 'error', text: code === 'ALREADY_APPROVED' ? VERSION_MSG.alreadyApproved : code === 'LOCKED' ? VERSION_MSG.locked : code === 'BOOKS_FAILED' ? VERSION_MSG.booksFailed : code === 'PO_REQUIRED' ? 'Enter the Customer PO Number to approve this version.' : code === 'NO_LINES' ? 'This version has no line items. Add and save line items before submitting or accepting it.' : VERSION_MSG.failed });
+        setToast({ tone: 'error', text: code === 'ALREADY_APPROVED' ? VERSION_MSG.alreadyApproved : code === 'LOCKED' ? VERSION_MSG.locked : code === 'BOOKS_FAILED' ? VERSION_MSG.booksFailed : code === 'PO_REQUIRED' ? 'Enter the Customer PO Number to approve this version.' : VERSION_MSG.failed });
         setTimeout(() => setToast((t) => (t && t.tone === 'error' ? null : t)), 3000);
       });
-  }, [statusBusy, saving, succeed, ensureBoq, versionId, wps]);
+  }, [statusBusy, saving, succeed, ensureBoq]);
 
   // ---- BOQ CSV of a version: Pricing (selling prices + Subtotal / VAT / Grand Total, as the quote) or Non-pricing ----
   // Any version row: the selected one uses its lines on screen; another version's lines are read from Creator first.

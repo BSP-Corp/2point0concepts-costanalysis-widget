@@ -48,13 +48,8 @@ function Proposals({ costing, deal, context, summary, selectedVersionId, onSelec
       .catch((err) => { console.error('[cost-analysis] generate quote failed', err); setGenError(GENERIC_ERROR); })
       .finally(() => setGenerating(false));
   };
-  // Quote Submitted / Accepted need line items on the version: the selected version counts its saved lines,
-  // another version is judged by its total (0 = nothing quoted). Creator refuses it too (code NO_LINES).
-  const needsLines = (st) => isApprovedStatus(st) || /submit/i.test(String(st || ''));
-  const hasNoLines = (q) => (q.versionId === selectedVersionId && selectedLineCount != null ? selectedLineCount === 0 : !(Number(q.total) > 0));
   const pick = (q, st) => {
     if (!st || st === q.status) return;
-    if (needsLines(st) && hasNoLines(q)) return;
     if (approvedQuote && approvedQuote.id !== q.id) return;   // another version is accepted: its siblings are locked
     const name = vById.get(q.versionId) ? versionNameOf(vById.get(q.versionId)) : 'V' + q.version;
     if (isFinalStatus(st)) setConfirm({ quote: q, action: isApprovedStatus(st) ? 'approve' : 'decline', status: st, name });
@@ -89,6 +84,8 @@ function Proposals({ costing, deal, context, summary, selectedVersionId, onSelec
               const declined = isDeclinedStatus(q.status);
               const locked = isFinalStatus(q.status);
               const otherApproved = !!approvedQuote && !approved;
+              // No line items on the version → status cannot be changed (selected version: its saved lines; others: total 0)
+              const noLines = sel && selectedLineCount != null ? selectedLineCount === 0 : !(Number(q.total) > 0);
               const name = (v ? versionNameOf(v) : 'V' + q.version) + (q.status ? ' · ' + q.status : '');
               return (
                 <tr key={q.id} className={sel ? 'is-sel' : ''}>
@@ -107,10 +104,10 @@ function Proposals({ costing, deal, context, summary, selectedVersionId, onSelec
                       {statusBusy === q.versionId && <span className="spinner" role="status" aria-label="Updating quote status" />}
                       {approved && q.projectId && onOpenProject && <button type="button" className="ca-mini" onClick={() => onOpenProject(q.projectId)}>View Project</button>}
                       <select className={'ca-status ' + (approved ? 'ok' : declined ? 'bad' : '')} aria-label="Quotation status" value={q.status || ''}
-                        disabled={locked || otherApproved || !!statusBusy || !statuses.length} onChange={(ev) => pick(q, ev.target.value)}
-                        title={otherApproved ? 'Another version of this deal is accepted: the status of this version cannot be changed' : undefined}>
+                        disabled={locked || otherApproved || noLines || !!statusBusy || !statuses.length} onChange={(ev) => pick(q, ev.target.value)}
+                        title={otherApproved ? 'Another version of this deal is accepted: the status of this version cannot be changed' : noLines ? 'Add line items to this version to change its status' : undefined}>
                         {!q.status && <option value="">No status</option>}
-                        {statuses.map((st) => { const noLines = needsLines(st) && hasNoLines(q); return <option key={st} value={st} disabled={(otherApproved && isFinalStatus(st)) || noLines}>{st}{noLines ? ' (add line items first)' : ''}</option>; })}
+                        {statuses.map((st) => <option key={st} value={st} disabled={otherApproved && isFinalStatus(st)}>{st}</option>)}
                       </select>
                     </span>
                   </td>
