@@ -232,7 +232,7 @@ map Widget.logistics(string quo_data)
 					drow.put("date",d.Document_Date.toString("dd MMM yyyy"));
 				}
 				drow.put("status",ifnull(d.Status,"").toString());
-				drow.put("file",ifnull(d.File,"").toString());
+				drow.put("file",ifnull(d.File_field,"").toString());
 				documents.add(drow);
 			}
 			// ---------- Pick lists ----------
@@ -676,7 +676,7 @@ map Widget.logistics(string quo_data)
 				doc_rec.Amount=doc_amount.toDecimal();
 				doc_rec.Status="Received";
 			}
-			response = {"status":"success","id":new_doc.toString(),"report":"All_Logistics_Documents","field":"File"};
+			response = {"status":"success","id":new_doc.toString(),"report":"All_Logistics_Documents","field":"File_field"};
 		}
 		else if(action == "doc_delete")
 		{
@@ -712,9 +712,9 @@ map Widget.logistics(string quo_data)
 				fd_doc = Logistics_Document[ID == rec_text.toLong() && Cost_Analysis == est_id];
 				if(fd_doc.count() > 0)
 				{
-					file_value = ifnull(fd_doc.File,"").toString();
+					file_value = ifnull(fd_doc.File_field,"").toString();
 				}
-				file_url = "https://www.zohoapis.com/creator/v2.1/data/2point0concepts/point0concepts/report/All_Logistics_Documents/" + rec_text + "/File/download";
+				file_url = "https://www.zohoapis.com/creator/v2.1/data/2point0concepts/point0concepts/report/All_Logistics_Documents/" + rec_text + "/File_field/download";
 			}
 			if(file_value == "")
 			{

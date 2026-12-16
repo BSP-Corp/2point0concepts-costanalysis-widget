@@ -85,7 +85,7 @@ export function mockLogisticsSave(q) {
     return ok({ id: r.id });
   }
   if (q.action === 'fee_delete') { db.fees = db.fees.filter((f) => f.id !== q.id); return ok({}); }
-  if (q.action === 'doc_add') { const id = 'D' + (seq++); db.documents.unshift({ id, ...q.row, date: '15 Dec 2026', status: q.row.amount ? 'Received' : 'Filed', file: '' }); return ok({ id, report: 'All_Logistics_Documents', field: 'File' }); }
+  if (q.action === 'doc_add') { const id = 'D' + (seq++); db.documents.unshift({ id, ...q.row, date: '15 Dec 2026', status: q.row.amount ? 'Received' : 'Filed', file: '' }); return ok({ id, report: 'All_Logistics_Documents', field: 'File_field' }); }
   if (q.action === 'doc_delete') { db.documents = db.documents.filter((d) => d.id !== q.id); return ok({}); }
   return later({ status: 'error', message: 'Unknown action' });
 }

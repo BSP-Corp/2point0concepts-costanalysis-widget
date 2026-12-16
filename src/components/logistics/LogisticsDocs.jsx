@@ -73,7 +73,7 @@ function LogisticsDocs({ data, estimateId, shipments, readOnly, onChanged, onErr
     if (!f.file) return;
     setBusy(true);
     saveLogistics(estimateId, 'doc_add', { row: { shipment_id: f.shipment, type: f.type, from: f.from, amount: f.amount } })
-      .then((r) => uploadLogisticsFile(r.report || 'All_Logistics_Documents', r.id, r.field || 'File', f.file))
+      .then((r) => uploadLogisticsFile(r.report || 'All_Logistics_Documents', r.id, r.field || 'File_field', f.file))
       .then(() => { setAdding(false); setF({ file: null, shipment: '', type: 'Packing list', from: '', amount: '' }); onChanged(); }, onError)
       .finally(() => setBusy(false));
   };
