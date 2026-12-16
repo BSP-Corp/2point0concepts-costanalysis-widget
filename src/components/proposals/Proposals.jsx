@@ -61,6 +61,7 @@ function Proposals({ costing, deal, context, summary, selectedVersionId, onSelec
         <h2 id="ca-prop-h">Proposals</h2>
         {missing.length > 0 && <span className="ca-muted">To generate, complete: {missing.join(', ')}</span>}
         {!isOwner && <span className="ca-muted">Only {deal.owner || 'the deal owner'} can generate the quote.</span>}
+        {(selectedLineCount != null ? selectedLineCount === 0 : !!selectedQuote && !(Number(selectedQuote.total) > 0)) && <span className="ca-nolines-note">⚠ No line items in the work packages yet. Add them to download the Quote and BOQ.</span>}
         {!selectedQuote && !locked && (
           <button type="button" className="ca-btn primary sm push" disabled={!canGenerate} aria-busy={generating} onClick={generate}
             title={missing.length ? 'Complete first: ' + missing.join(', ') : !isOwner ? 'Only the deal owner can generate the quote' : 'Generate the quotation PDF'}>
@@ -91,9 +92,9 @@ function Proposals({ costing, deal, context, summary, selectedVersionId, onSelec
                 <tr key={q.id} className={sel ? 'is-sel' : ''}>
                   <td><button type="button" className={'ca-vname' + (sel ? ' on' : '')} aria-pressed={sel} onClick={() => onSelectVersion(q.versionId)}>{name}</button></td>
                   <td><span className="ca-dls">
-                    <Dl label="Quote" title={'Download ' + q.quoteNumber + ' as PDF'} run={() => onDownloadQuote(q)} />
-                    {onDownloadBoq && <Dl label="BOQ Pricing" title={'Download the BOQ with selling prices, subtotal, VAT and grand total of ' + (v ? versionNameOf(v) : 'V' + q.version)} run={() => onDownloadBoq(q.versionId, true)} />}
-                    {onDownloadBoq && <Dl label="BOQ Non-pricing" title={'Download the BOQ without prices of ' + (v ? versionNameOf(v) : 'V' + q.version)} run={() => onDownloadBoq(q.versionId, false)} />}
+                    <Dl label="Quote" disabled={noLines} title={noLines ? 'No line items in the work packages yet' : 'Download ' + q.quoteNumber + ' as PDF'} run={() => onDownloadQuote(q)} />
+                    {onDownloadBoq && <Dl label="BOQ Pricing" disabled={noLines} title={noLines ? 'No line items in the work packages yet' : 'Download the BOQ with selling prices, subtotal, VAT and grand total of ' + (v ? versionNameOf(v) : 'V' + q.version)} run={() => onDownloadBoq(q.versionId, true)} />}
+                    {onDownloadBoq && <Dl label="BOQ Non-pricing" disabled={noLines} title={noLines ? 'No line items in the work packages yet' : 'Download the BOQ without prices of ' + (v ? versionNameOf(v) : 'V' + q.version)} run={() => onDownloadBoq(q.versionId, false)} />}
                     {onDownloadTechnical && <button type="button" className="ca-dl ca-dl-dev" disabled title="Technical Proposal download is still in development"><Icon name="download" size={10} />Technical<span className="ca-dev-tag">In development</span></button>}
                   </span></td>
                   <td className="ca-muted">{dateTime(q.createdAt)}</td>
