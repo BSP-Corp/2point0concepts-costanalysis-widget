@@ -1,4 +1,5 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { getLogisticsFile, saveLogistics, uploadLogisticsFile } from '../../api/source.js';
 import { docName } from '../../lib/itemDocs.js';
 import { saveBlob } from '../../lib/quotePdf.js';
@@ -24,6 +25,30 @@ export const QuoteButton = memo(function QuoteButton({ sh, data, estimateId, dis
   const [f, setF] = useState({ forwarder: '', amount: '', file: null });
   const [busy, setBusy] = useState(false);
   const has = num(sh.quoteAmount) > 0;
+  // The form floats above the page (portal, fixed position) so the table's scroll box never cuts it off;
+  // it opens below the button, or above it when there is no room, and follows the button on scroll / resize.
+  const btn = useRef(null);
+  const pop = useRef(null);
+  const [pos, setPos] = useState(null);
+  const place = () => {
+    if (!btn.current) return;
+    const r = btn.current.getBoundingClientRect();
+    const h = pop.current ? pop.current.offsetHeight : 300;
+    const below = window.innerHeight - r.bottom;
+    const top = below >= h + 12 || below >= r.top ? r.bottom + 6 : Math.max(8, r.top - h - 6);
+    const left = Math.max(8, Math.min(r.right - 260, window.innerWidth - 268));
+    setPos({ top, left });
+  };
+  useLayoutEffect(() => { if (open) place(); }, [open]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDoc = (e) => { if (pop.current && !pop.current.contains(e.target) && btn.current && !btn.current.contains(e.target)) setOpen(false); };
+    const onMove = () => place();
+    document.addEventListener('mousedown', onDoc);
+    window.addEventListener('scroll', onMove, true);
+    window.addEventListener('resize', onMove);
+    return () => { document.removeEventListener('mousedown', onDoc); window.removeEventListener('scroll', onMove, true); window.removeEventListener('resize', onMove); };
+  }, [open]);   // eslint-disable-line react-hooks/exhaustive-deps
   const start = () => { setF({ forwarder: sh.forwarderId || '', amount: sh.quoteAmount || '', file: null }); setOpen(true); };
   const submit = (remove) => {
     setBusy(true);
@@ -36,10 +61,11 @@ export const QuoteButton = memo(function QuoteButton({ sh, data, estimateId, dis
   return (
     <span className="lg-qwrap">
       {has
-        ? <button type="button" className="lg-quote is-ok" disabled={disabled} onClick={start}><span>✓ {sh.forwarder || 'Quote'}</span><b>{amount(money.conv(sh.quoteAmount))}</b></button>
-        : <button type="button" className="lg-quote" disabled={disabled} onClick={start}>⤒ Upload quote</button>}
-      {open && (
-        <div className="lg-pop" role="dialog" aria-label={'Forwarder quote · ' + sh.vendor}>
+        ? <button ref={btn} type="button" className="lg-quote is-ok" disabled={disabled} onClick={start}><span>✓ {sh.forwarder || 'Quote'}</span><b>{amount(money.conv(sh.quoteAmount))}</b></button>
+        : <button ref={btn} type="button" className="lg-quote" disabled={disabled} onClick={start}>⤒ Upload quote</button>}
+      {open && createPortal(
+        <div ref={pop} className="app ca lg-pop lg-pop-float" role="dialog" aria-label={'Forwarder quote · ' + sh.vendor}
+          style={pos ? { top: pos.top, left: pos.left } : { visibility: 'hidden' }}>
           <b>Forwarder quote · {sh.vendor}</b>
           <label>Forwarder<select className="lg-sel" value={f.forwarder} onChange={(e) => setF({ ...f, forwarder: e.target.value })}>
             <option value="">Select</option>{(data.forwarders || []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
@@ -53,7 +79,8 @@ export const QuoteButton = memo(function QuoteButton({ sh, data, estimateId, dis
             <button type="button" className="lg-btn is-light" onClick={() => setOpen(false)}>Cancel</button>
             <button type="button" className="lg-btn is-primary" disabled={busy || !f.forwarder || !(num(f.amount) > 0)} onClick={() => submit(false)}>{busy ? 'Saving…' : 'Save'}</button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </span>
   );
