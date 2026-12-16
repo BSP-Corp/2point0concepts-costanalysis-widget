@@ -2344,3 +2344,15 @@ html,body{background:#f6f7fa}
 .app.ca .lg-alloc tfoot .lg-big{font-size:13px;color:var(--ca-acc)}
 .app.ca .lg-rates tr.lg-sum td{background:#f5f6fb;color:#111827;font-weight:700;border-top:2px solid #c7cdfa}
 .app.ca .lg-rates tr.lg-sum td:first-child{color:var(--ca-acc)}
+/* Logistics colour coding (as the artifact): weight inputs = yellow band, chargeable / rate / freight = lavender band,
+   kept on both the shipment rows and their work package lines (the row backgrounds used to hide them) */
+.app.ca .lg-ship tr.lg-sh td.lg-wt{background:#fbf5d8}
+.app.ca .lg-ship tr.lg-line td.lg-wt{background:#fdf9e4}
+.app.ca .lg-ship tr.lg-sh td.lg-ch{background:#e6e9fb}
+.app.ca .lg-ship tr.lg-line td.lg-ch{background:#eef0fd}
+.app.ca .lg-ship tr.lg-sh.is-needs td:first-child{box-shadow:inset 3px 0 0 #be123c}
+.app.ca .lg-ship td.is-quote{color:#15803d}
+.app.ca .lg-ship td.is-needs{color:#be123c;font-weight:700}
+.app.ca .lg-price{color:var(--ca-acc)}
+.app.ca .lg-price.is-high{color:#be123c}
+.app.ca .lg-sel.lg-mode,.app.ca .lg-sel.lg-to,.app.ca .lg-sel.lg-zone,.app.ca .lg-unit{color:var(--ca-acc);font-weight:700}
