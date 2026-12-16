@@ -615,8 +615,10 @@ export default function App({ Layout }) {
         console.error('[cost-analysis] quote status update failed', { quote: quote.quoteNumber, status, code: err && err.code, response: err && err.response, error: err });
         setStatusBusy('');
         const code = err && err.code;
-        setToast({ tone: 'error', text: code === 'ALREADY_APPROVED' ? VERSION_MSG.alreadyApproved : code === 'LOCKED' ? VERSION_MSG.locked : code === 'BOOKS_FAILED' ? VERSION_MSG.booksFailed : code === 'PO_REQUIRED' ? 'Enter the Customer PO Number to approve this version.' : VERSION_MSG.failed });
-        setTimeout(() => setToast((t) => (t && t.tone === 'error' ? null : t)), 3000);
+        // Books refused: show the reason Creator sends back (e.g. the Books sales order message), and keep it longer on screen
+        const booksWhy = code === 'BOOKS_FAILED' ? String((err && err.message) || '').split('BOOKS_FAILED · ')[1] || '' : '';
+        setToast({ tone: 'error', text: code === 'ALREADY_APPROVED' ? VERSION_MSG.alreadyApproved : code === 'LOCKED' ? VERSION_MSG.locked : code === 'BOOKS_FAILED' ? VERSION_MSG.booksFailed + (booksWhy ? ' Reason: ' + booksWhy : '') : code === 'PO_REQUIRED' ? 'Enter the Customer PO Number to approve this version.' : VERSION_MSG.failed });
+        setTimeout(() => setToast((t) => (t && t.tone === 'error' ? null : t)), booksWhy ? 12000 : 3000);
       });
   }, [statusBusy, saving, succeed, ensureBoq]);
 

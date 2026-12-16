@@ -159,6 +159,26 @@
 						if(ifnull(soCheck.Books_SO_ID,"").trim() == "")
 						{
 							booksError = "Books sales order was not created";
+							// The reason Books gave is in the latest Developer_Log row of ZohoBooks.CreateUpdateSO for this estimate
+							soLog = Developer_Log[Function == "CreateUpdateSO" && Record_ID == statusEstimate.ID.toString()] sort by Added_Time desc range from 1 to 1;
+							if(soLog.count() > 0)
+							{
+								soLogText = ifnull(soLog.Response,"").trim();
+								soLogMsg = "";
+								if(soLogText.startsWith("{"))
+								{
+									soLogMap = soLogText.toMap();
+									soLogMsg = ifnull(soLogMap.get("message"),"").toString();
+								}
+								if(soLogMsg == "")
+								{
+									soLogMsg = soLogText.left(300);
+								}
+								if(soLogMsg != "")
+								{
+									booksError = "Books sales order was not created: " + soLogMsg;
+								}
+							}
 						}
 					}
 				}
