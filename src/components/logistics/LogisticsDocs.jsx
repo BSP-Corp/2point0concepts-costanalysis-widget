@@ -5,7 +5,7 @@ import { saveBlob } from '../../lib/quotePdf.js';
 import { base64Bytes } from '../../lib/zip.js';
 import { amount } from '../../lib/format.js';
 
-const DOC_TYPES = ['Forwarder quote', 'Packing list', 'Commercial invoice', 'Certificate of origin', 'Other'];
+const DOC_TYPES = ['Forwarder quote', 'Packing list', 'Commercial invoice'];   // = Logistics_Document.Document_Type choices
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 
 function download(estimateId, kind, id, name, onError) {

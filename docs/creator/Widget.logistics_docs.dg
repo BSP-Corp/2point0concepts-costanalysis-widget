@@ -109,7 +109,7 @@ map Widget.logistics_docs(string quo_data)
 			{
 				doc_in = req.get("row").toMap();
 			}
-			doc_type = ifnull(doc_in.get("type"),"Other").toString();
+			doc_type = ifnull(doc_in.get("type"),"Packing list").toString();
 			doc_from = ifnull(doc_in.get("from"),"").toString();
 			doc_shp = ifnull(doc_in.get("shipment_id"),"").toString().trim();
 			doc_amount = ifnull(doc_in.get("amount"),"").toString().trim();
