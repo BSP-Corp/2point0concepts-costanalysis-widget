@@ -2356,3 +2356,7 @@ html,body{background:#f6f7fa}
 .app.ca .lg-price.is-high{color:#be123c}
 .app.ca .lg-sel.lg-mode,.app.ca .lg-sel.lg-to,.app.ca .lg-sel.lg-zone,.app.ca .lg-unit{color:var(--ca-acc);font-weight:700}
 .ca-boq-btns{display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:center}
+/* Tables fill their card edge to edge: no space kept for a vertical scrollbar that is not there (it left a gap after the
+   dark header and the total row); Logistics totals sit on the card's bottom edge */
+.app.ca .lg-scroll,.app.ca .ca-scroll,.app.ca .scroll,.app.ca .wl-list{scrollbar-gutter:auto}
+.app.ca .lg-card>.lg-scroll{padding-bottom:0}
