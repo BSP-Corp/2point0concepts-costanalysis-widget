@@ -2360,3 +2360,4 @@ html,body{background:#f6f7fa}
    dark header and the total row); Logistics totals sit on the card's bottom edge */
 .app.ca .lg-scroll,.app.ca .ca-scroll,.app.ca .scroll,.app.ca .wl-list{scrollbar-gutter:auto}
 .app.ca .lg-card>.lg-scroll{padding-bottom:0}
+.ca-nolines{display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:#fff1f2;color:#be123c;font-size:11px;font-weight:600;white-space:nowrap}

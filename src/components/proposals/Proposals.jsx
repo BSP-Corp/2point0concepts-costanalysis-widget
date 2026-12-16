@@ -101,6 +101,7 @@ function Proposals({ costing, deal, context, summary, selectedVersionId, onSelec
                   <td className="n">{money.fmt(q.total)}</td>
                   <td className="n">
                     <span className="ca-status-cell">
+                      {noLines && <span className="ca-nolines" role="note">⚠ No work package lines. Add them first.</span>}
                       {statusBusy === q.versionId && <span className="spinner" role="status" aria-label="Updating quote status" />}
                       {approved && q.projectId && onOpenProject && <button type="button" className="ca-mini" onClick={() => onOpenProject(q.projectId)}>View Project</button>}
                       <select className={'ca-status ' + (approved ? 'ok' : declined ? 'bad' : '')} aria-label="Quotation status" value={q.status || ''}
