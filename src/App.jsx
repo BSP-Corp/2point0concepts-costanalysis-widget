@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getTerms, getCostAnalysis, getWorkPackages, readParams, saveVersion, openEstimateAfterReload, clearCache, setSkuCountry, syncBoq, backToProject, projectFromAction, goHome, getDeals, getProductFile } from './api/source.js';
 import { useExit } from './lib/useExit.js';
 import { buildSummary, applyLineEdit, categoryTotalsOf, normalizeVersions, entityTaxRate, milestoneRows } from './lib/calc.js';
-import { makeMoney, MoneyProvider } from './lib/money.js';
+import { makeMoney, MoneyProvider, decimalsOf } from './lib/money.js';
 import { WP_UNAVAILABLE, VERSION_MSG, COMPANY_PROFILE } from './config/constants.js';
 import { versionChanges, lineDiff, sameScope } from './lib/changes.js';
 import { hasText } from './lib/html.js';
@@ -620,18 +620,20 @@ export default function App({ Layout }) {
       });
   }, [statusBusy, saving, succeed, ensureBoq]);
 
-  // ---- Unpriced BOQ CSV of the selected version (current lines incl. unsaved edits) ----
+  // ---- BOQ CSV of a version: Pricing (selling prices + Subtotal / VAT / Grand Total, as the quote) or Non-pricing ----
   // Any version row: the selected one uses its lines on screen; another version's lines are read from Creator first.
-  const downloadBoq = useCallback((forId) => {
+  const downloadBoq = useCallback((forId, priced) => {
     const vid = typeof forId === 'string' || typeof forId === 'number' ? String(forId) : String(versionId);   // a click event → selected version
     const ref = (bundle && bundle.deal && (bundle.deal.title || bundle.deal.id)) || 'Quote';
-    const name = ('Unpriced BOQ ' + ref + ' ' + versionLabelOf(bundle.costing.versions.find((v) => String(v.id) === vid))).replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.csv';
-    if (vid === String(versionId)) { if (!wpsView) throw new Error('Lines are still loading'); saveBlob(buildBoqCsv(wpsView), name); return undefined; }
+    const vLabel = versionLabelOf(bundle.costing.versions.find((v) => String(v.id) === vid));
+    const name = ((priced ? 'BOQ Pricing ' : 'BOQ Non-pricing ') + ref + ' ' + vLabel).replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.csv';
+    const opts = { priced: !!priced, currency: money.code, conv: money.conv, decimals: decimalsOf(money.code), taxRate, deal: ref, version: vLabel };
+    if (vid === String(versionId)) { if (!wpsView) throw new Error('Lines are still loading'); saveBlob(buildBoqCsv(wpsView, opts), name); return undefined; }
     return getWorkPackages(vid).then((w) => {
       if (!w || !(w.lines || []).length) throw new Error('This version has no line items');
-      saveBlob(buildBoqCsv(w), name);
+      saveBlob(buildBoqCsv(w, opts), name);
     });
-  }, [wpsView, bundle, versionId]);
+  }, [wpsView, bundle, versionId, money, taxRate]);
 
   // ---- Technical Proposal: PDF of every item per AV package + each item's Spec Sheet / Certifications, in one ZIP ----
   const downloadTechnical = useCallback(async (forId) => {

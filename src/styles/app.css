@@ -2355,3 +2355,4 @@ html,body{background:#f6f7fa}
 .app.ca .lg-price{color:var(--ca-acc)}
 .app.ca .lg-price.is-high{color:#be123c}
 .app.ca .lg-sel.lg-mode,.app.ca .lg-sel.lg-to,.app.ca .lg-sel.lg-zone,.app.ca .lg-unit{color:var(--ca-acc);font-weight:700}
+.ca-boq-btns{display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:center}

@@ -90,7 +90,8 @@ function Proposals({ costing, deal, context, summary, selectedVersionId, onSelec
                   <td><button type="button" className={'ca-vname' + (sel ? ' on' : '')} aria-pressed={sel} onClick={() => onSelectVersion(q.versionId)}>{name}</button></td>
                   <td><span className="ca-dls">
                     <Dl label="Quote" title={'Download ' + q.quoteNumber + ' as PDF'} run={() => onDownloadQuote(q)} />
-                    {onDownloadBoq && <Dl label="BOQ" title={'Download the unpriced BOQ of ' + (v ? versionNameOf(v) : 'V' + q.version)} run={() => onDownloadBoq(q.versionId)} />}
+                    {onDownloadBoq && <Dl label="BOQ Pricing" title={'Download the BOQ with selling prices, subtotal, VAT and grand total of ' + (v ? versionNameOf(v) : 'V' + q.version)} run={() => onDownloadBoq(q.versionId, true)} />}
+                    {onDownloadBoq && <Dl label="BOQ Non-pricing" title={'Download the BOQ without prices of ' + (v ? versionNameOf(v) : 'V' + q.version)} run={() => onDownloadBoq(q.versionId, false)} />}
                     {onDownloadTechnical && <button type="button" className="ca-dl ca-dl-dev" disabled title="Technical Proposal download is still in development"><Icon name="download" size={10} />Technical<span className="ca-dev-tag">In development</span></button>}
                   </span></td>
                   <td className="ca-muted">{dateTime(q.createdAt)}</td>

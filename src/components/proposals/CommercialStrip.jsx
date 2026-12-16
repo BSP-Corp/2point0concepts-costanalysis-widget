@@ -85,10 +85,15 @@ function CommercialStrip({ costing, deal, context, summary, versionLabel, select
           )}
         </div>
         <div className="cell cell-center">
-          <div className="cell-label">Unpriced BOQ</div>
-          <button type="button" className="btn outline sm" disabled={!r.boq || !onDownloadBoq} onClick={onDownloadBoq} title={r.boq ? 'Download the unpriced BOQ' : 'Complete the BOQ first'}>
-            <Icon name="download" size={14} />BOQ CSV
-          </button>
+          <div className="cell-label">BOQ</div>
+          <span className="ca-boq-btns">
+            <button type="button" className="btn outline sm" disabled={!r.boq || !onDownloadBoq} onClick={() => onDownloadBoq(selectedVersionId, true)} title={r.boq ? 'BOQ with selling prices, subtotal, VAT and grand total' : 'Complete the BOQ first'}>
+              <Icon name="download" size={14} />Pricing
+            </button>
+            <button type="button" className="btn outline sm" disabled={!r.boq || !onDownloadBoq} onClick={() => onDownloadBoq(selectedVersionId, false)} title={r.boq ? 'BOQ without prices' : 'Complete the BOQ first'}>
+              <Icon name="download" size={14} />Non-pricing
+            </button>
+          </span>
         </div>
       </div>
     </div>
