@@ -95,6 +95,12 @@
 			{
 				isApproveRequest = true;
 			}
+			// Approve / accept: the version needs at least one saved line item
+			approveLineCount = 0;
+			if(isApproveRequest && estimateId != "")
+			{
+				approveLineCount = Costing_Lineitem[Cost_Analysis == estimateId.toLong()].count();
+			}
 			isDecision = false;
 			if(newLower.contains("approv") || newLower.contains("accept") || newLower.contains("declin") || newLower.contains("reject"))
 			{
@@ -111,6 +117,10 @@
 			else if(isDecision && dealApproved)
 			{
 				result = {"status":"error","code":"ALREADY_APPROVED","message":"Another version of this deal is already approved"};
+			}
+			else if(isApproveRequest && approveLineCount == 0)
+			{
+				result = {"status":"error","code":"NO_LINES","message":"This version has no line items. Add and save line items before accepting it"};
 			}
 			else if(isApproveRequest && poText == "")
 			{
