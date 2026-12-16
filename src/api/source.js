@@ -192,17 +192,22 @@ export function syncBoq(estimateId) {
 
 // ---- Logistics tab (Widget.logistics through the router; never cached: rates and shipments change from other screens) ----
 export function getLogistics(estimateId, lines) {
-  return DATA_SOURCE === 'static' ? mockLogisticsGet(lines) : live('logistics', { action: 'get', estimate_id: String(estimateId) });
+  if (DATA_SOURCE === 'static') return mockLogisticsGet(lines);
+  const q = { action: 'get', estimate_id: String(estimateId) };
+  // Documents + customs % come from Widget.logistics_docs. If it is not set up yet, the tab still works without them.
+  const docs = live('logisticsDocs', q).then((r) => ({ ...r, docsReady: true }), (e) => { console.warn('[cost-analysis] logistics documents not available', e); return { docsReady: false, customs: {}, documents: [] }; });
+  return Promise.all([live('logistics', q), docs]).then(([main, d]) => ({ ...main, customs: d.customs || {}, documents: d.documents || [], docsReady: d.docsReady }));
 }
+const DOC_ACTIONS = ['save_line_customs', 'doc_add', 'doc_delete'];
 // action: save_shipment | save_line_customs | save_rates | transport_save | transport_delete | fee_save | fee_delete | doc_add | doc_delete
 export function saveLogistics(estimateId, action, body) {
   const q = { ...body, action, estimate_id: String(estimateId) };
-  return DATA_SOURCE === 'static' ? mockLogisticsSave(q) : live('logisticsSave', q);
+  return DATA_SOURCE === 'static' ? mockLogisticsSave(q) : live(DOC_ACTIONS.includes(action) ? 'logisticsDocsSave' : 'logisticsSave', q);
 }
 // File of a shipment (forwarder quote) or of a Logistics_Document → { name, content: base64 }
 export function getLogisticsFile(estimateId, kind, id) {
   const q = { action: 'file', kind, id: String(id), estimate_id: String(estimateId) };
-  return DATA_SOURCE === 'static' ? Promise.resolve({ status: 'error', message: 'No files in the sample data' }) : live('logistics', q);
+  return DATA_SOURCE === 'static' ? Promise.resolve({ status: 'error', message: 'No files in the sample data' }) : live(kind === 'document' ? 'logisticsDocs' : 'logistics', q);
 }
 // Puts a file into an upload-file field of a record (Widget SDK v2 FILE API; app and environment are filled in by the SDK).
 export function uploadLogisticsFile(report, id, field, file) {

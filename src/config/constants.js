@@ -83,7 +83,10 @@ export const API = {
   saveVersion: { name: 'Widget_Create_Update_Quote', fn: 'Widget.createupdateestimate', method: 'POST', param: 'response', publicKey: '', route: 'createupdateestimate' },
   // Logistics tab (docs/creator/Widget.logistics.dg): "get" / "file" read through GET, every save through POST.
   logistics: { name: 'Widget_Logistics', fn: 'Widget.logistics', method: 'GET', param: 'quo_data', publicKey: '', route: 'logistics' },
-  logisticsSave: { name: 'Widget_Logistics', fn: 'Widget.logistics', method: 'POST', param: 'quo_data', publicKey: '', route: 'logistics' }
+  logisticsSave: { name: 'Widget_Logistics', fn: 'Widget.logistics', method: 'POST', param: 'quo_data', publicKey: '', route: 'logistics' },
+  // Documents + customs % per line (docs/creator/Widget.logistics_docs.dg). Optional: the tab works without it.
+  logisticsDocs: { name: 'Widget_Logistics', fn: 'Widget.logistics_docs', method: 'GET', param: 'quo_data', publicKey: '', route: 'logistics_docs' },
+  logisticsDocsSave: { name: 'Widget_Logistics', fn: 'Widget.logistics_docs', method: 'POST', param: 'quo_data', publicKey: '', route: 'logistics_docs' }
 };
 
 // User-facing messages for version control (technical details go to the console only).

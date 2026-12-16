@@ -49,6 +49,10 @@ map Widget.cost_analysis_api(string quo_data)
 		{
 			response = thisapp.Widget.logistics(data_text);
 		}
+		else if(fn_name == "logistics_docs")
+		{
+			response = thisapp.Widget.logistics_docs(data_text);
+		}
 		else
 		{
 			response = {"status":"error","code":"UNKNOWN_FN","message":"Unknown function: " + fn_name};

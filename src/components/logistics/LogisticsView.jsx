@@ -245,7 +245,7 @@ function LogisticsView({ wps, readOnly, estimateId }) {
                         <td /><td colSpan={3}><span className="lg-ltxt"><b>{l.code}</b> {l.text}<em> · qty {amount(l.qty)}</em></span></td>
                         <td className="n">{A(l.goods)}</td><td /><td className="lg-wt" /><td className="lg-wt" /><td className="lg-ch" /><td className="lg-ch" />
                         <td className="n lg-ch">{sh.needsKg || !freightMode ? '–' : A(l.freight)}</td>
-                        <td className="c"><Cell type="number" className="lg-num lg-pctin" value={l.customsPct == null ? String(l.pct) : l.customsPct} disabled={ro || !isSaved(l.id)} onSave={(v) => setCustoms(l, v)} /></td>
+                        <td className="c"><Cell type="number" className="lg-num lg-pctin" value={l.customsPct == null ? String(l.pct) : l.customsPct} disabled={ro || !isSaved(l.id) || !data.docsReady} onSave={(v) => setCustoms(l, v)} /></td>
                         <td className="n">{l.customs ? A(l.customs) : '–'}</td>
                         <td className="n b">{l.total ? A(l.total) : '–'}</td>
                         <td className={'n lg-price' + (l.goods > 0 && l.price * 100 / l.goods > QUOTE_SHARE_WARN ? ' is-high' : '')}>{l.price ? A(l.price) : '–'}</td>

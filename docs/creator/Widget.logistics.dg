@@ -1,11 +1,12 @@
 map Widget.logistics(string quo_data)
 {
-	// Cost Analysis widget - Logistics tab. Called through Widget.cost_analysis_api with fn "logistics"
-	// (GET for "get" / "file", POST for every save). quo_data = {"action":"...","estimate_id":"...", ...}
-	// Uses the forms Logistics, Shipment, Fees, Local_Transport, Logistics_Document, Developer_Parameters
-	// and the functions Logistics.Create_Logistics_Record / Sync_Shipments / Calculate_Freight /
-	// Create_Shipment_Fees / Update_Shipment_Total / Update_Estimate_Fees.
+	// Cost Analysis widget - Logistics tab (called by Widget.cost_analysis_api, fn = "logistics").
+	// Uses only forms and fields that already exist: Estimate, Logistics, Developer_Parameters, Shipment, Fees,
+	// Local_Transport, Costing_Lineitem, Vendors, Warehouse, Country.
+	// Documents and the customs % per cost line are in Widget.logistics_docs (needs the Logistics_Document form).
 	response = Map();
+	err_code = "";
+	err_msg = "";
 	try
 	{
 		req = Map();
@@ -15,57 +16,77 @@ map Widget.logistics(string quo_data)
 		}
 		action = ifnull(req.get("action"),"get").toString().trim();
 		est_text = ifnull(req.get("estimate_id"),"").toString().trim();
-		if(!est_text.isNumber())
+		est_id = 0;
+		if(est_text.matches("[0-9]+"))
 		{
-			return {"status":"error","code":"INVALID","message":"Missing estimate id"};
+			est_id = est_text.toLong();
 		}
-		est_id = est_text.toLong();
 		est = Estimate[ID == est_id];
-		if(est.count() == 0)
+		if(est_id == 0 || est.count() == 0)
 		{
-			return {"status":"error","code":"NOT_FOUND","message":"Estimate not found"};
+			err_code = "NOT_FOUND";
+			err_msg = "Estimate not found";
 		}
 		// ================= GET: everything the tab shows =================
-		if(action == "get")
+		else if(action == "get")
 		{
 			if(Logistics[Cost_Analysis == est_id].count() == 0)
 			{
 				thisapp.Logistics.Create_Logistics_Record(est_id);
 			}
-			if(Shipment[Cost_Analysis == est_id].count() == 0 && Costing_Lineitem[Cost_Analysis == est_id && Vendor != null].count() > 0)
+			if(Shipment[Cost_Analysis == est_id].count() == 0)
 			{
-				thisapp.Logistics.Sync_Shipments(est_id);
+				if(Costing_Lineitem[Cost_Analysis == est_id && Vendor != null].count() > 0)
+				{
+					thisapp.Logistics.Sync_Shipments(est_id);
+				}
 			}
-			// ---------- Rates of this deal ----------
+			// ---------- Rates of this deal (Logistics record) ----------
 			deal = Map();
 			log_rec = Logistics[Cost_Analysis == est_id];
 			if(log_rec.count() > 0)
 			{
 				deal_freight = List();
-				for each  deal_f in log_rec.Freight_Rates
+				for each deal_f in log_rec.Freight_Rates
 				{
-					deal_freight.add({"mode":ifnull(deal_f.Mode,""),"rate":ifnull(deal_f.Rate_Per_Kg,0)});
+					fm = Map();
+					fm.put("mode",ifnull(deal_f.Mode,""));
+					fm.put("rate",ifnull(deal_f.Rate_Per_Kg,0));
+					deal_freight.add(fm);
 				}
 				deal_fees = List();
-				for each  deal_e in log_rec.Logistics_Fees
+				for each deal_e in log_rec.Logistics_Fees
 				{
-					deal_fees.add({"fee":ifnull(deal_e.Fee,""),"air":ifnull(deal_e.Air_Rate,0),"sea":ifnull(deal_e.Sea_Rate,0),"fz":ifnull(deal_e.Free_Zone_Rate,0),"sort":ifnull(deal_e.Sort,0)});
+					em = Map();
+					em.put("fee",ifnull(deal_e.Fee,""));
+					em.put("air",ifnull(deal_e.Air_Rate,0));
+					em.put("sea",ifnull(deal_e.Sea_Rate,0));
+					em.put("fz",ifnull(deal_e.Free_Zone_Rate,0));
+					em.put("sort",ifnull(deal_e.Sort,0));
+					deal_fees.add(em);
 				}
 				deal_zones = List();
-				for each  deal_z in log_rec.Local_Transport
+				for each deal_z in log_rec.Local_Transport
 				{
-					deal_zones.add({"zone":ifnull(deal_z.Zone,""),"cities":ifnull(deal_z.Cities,""),"rate":ifnull(deal_z.Rate,0)});
+					zm = Map();
+					zm.put("zone",ifnull(deal_z.Zone,""));
+					zm.put("cities",ifnull(deal_z.Cities,""));
+					zm.put("rate",ifnull(deal_z.Rate,0));
+					deal_zones.add(zm);
 				}
 				deal_other = List();
-				for each  deal_o in log_rec.Other_Settings
+				for each deal_o in log_rec.Other_Settings
 				{
-					deal_other.add({"setting":ifnull(deal_o.Setting,""),"value":ifnull(deal_o.Value_field,0)});
+					om = Map();
+					om.put("setting",ifnull(deal_o.Setting,""));
+					om.put("value",ifnull(deal_o.Value_field,0));
+					deal_other.add(om);
 				}
+				deal.put("id",log_rec.ID.toString());
 				deal.put("freight",deal_freight);
 				deal.put("fees",deal_fees);
 				deal.put("zones",deal_zones);
 				deal.put("other",deal_other);
-				deal.put("id",log_rec.ID.toString());
 			}
 			// ---------- Master template (Developer Parameters) ----------
 			master = Map();
@@ -73,52 +94,71 @@ map Widget.logistics(string quo_data)
 			if(dp.count() > 0)
 			{
 				master_freight = List();
-				for each  master_f in dp.Freight_Rates
+				for each mst_f in dp.Freight_Rates
 				{
-					master_freight.add({"mode":ifnull(master_f.Mode,""),"rate":ifnull(master_f.Rate_Per_Kg,0)});
+					mfm = Map();
+					mfm.put("mode",ifnull(mst_f.Mode,""));
+					mfm.put("rate",ifnull(mst_f.Rate_Per_Kg,0));
+					master_freight.add(mfm);
 				}
 				master_fees = List();
-				for each  master_e in dp.Logistics_Fees
+				for each mst_e in dp.Logistics_Fees
 				{
-					master_fees.add({"fee":ifnull(master_e.Fee,""),"air":ifnull(master_e.Air_Rate,0),"sea":ifnull(master_e.Sea_Rate,0),"fz":ifnull(master_e.Free_Zone_Rate,0),"sort":ifnull(master_e.Sort,0)});
+					mem = Map();
+					mem.put("fee",ifnull(mst_e.Fee,""));
+					mem.put("air",ifnull(mst_e.Air_Rate,0));
+					mem.put("sea",ifnull(mst_e.Sea_Rate,0));
+					mem.put("fz",ifnull(mst_e.Free_Zone_Rate,0));
+					mem.put("sort",ifnull(mst_e.Sort,0));
+					master_fees.add(mem);
 				}
 				master_zones = List();
-				for each  master_z in dp.Local_Transport
+				for each mst_z in dp.Local_Transport
 				{
-					master_zones.add({"zone":ifnull(master_z.Zone,""),"cities":ifnull(master_z.Cities,""),"rate":ifnull(master_z.Rate,0)});
+					mzm = Map();
+					mzm.put("zone",ifnull(mst_z.Zone,""));
+					mzm.put("cities",ifnull(mst_z.Cities,""));
+					mzm.put("rate",ifnull(mst_z.Rate,0));
+					master_zones.add(mzm);
 				}
 				master_other = List();
-				for each  master_o in dp.Other_Settings
+				for each mst_o in dp.Other_Settings
 				{
-					master_other.add({"setting":ifnull(master_o.Setting,""),"value":ifnull(master_o.Value_field,0)});
+					mom = Map();
+					mom.put("setting",ifnull(mst_o.Setting,""));
+					mom.put("value",ifnull(mst_o.Value_field,0));
+					master_other.add(mom);
 				}
+				master.put("id",dp.ID.toString());
 				master.put("freight",master_freight);
 				master.put("fees",master_fees);
 				master.put("zones",master_zones);
 				master.put("other",master_other);
-				master.put("id",dp.ID.toString());
 				if(dp.Modified_Time != null)
 				{
-					master.put("updated_on",dp.Modified_Time.toString("dd MMM yyyy"));
+					master.put("updated_on",dp.Modified_Time.toString("dd-MMM-yyyy"));
 				}
-				master.put("updated_by",ifnull(dp.Modified_User,"").toString());
+				if(dp.Modified_User != null)
+				{
+					master.put("updated_by",dp.Modified_User.toString());
+				}
 			}
 			// ---------- Shipments (one per vendor) ----------
 			shipments = List();
-			for each  s in Shipment[Cost_Analysis == est_id && Vendor != null] sort by Shipment_No
+			for each s in Shipment[Cost_Analysis == est_id && Vendor != null] sort by Shipment_No
 			{
-				vendor_rec = Vendors[ID == s.Vendor];
 				vendor_name = "";
 				vendor_origin = "";
+				vendor_rec = Vendors[ID == s.Vendor];
 				if(vendor_rec.count() > 0)
 				{
-					vendor_name = ifnull(vendor_rec.Vendor_Name,"").toString();
+					vendor_name = ifnull(vendor_rec.Display_Name,"").trim();
 					if(vendor_name == "")
 					{
-						vendor_name = ifnull(vendor_rec.Display_Name,ifnull(vendor_rec.Company_Name,"")).toString();
+						vendor_name = ifnull(vendor_rec.Company_Name,"").trim();
 					}
-					vendor_city = ifnull(vendor_rec.Billing_City,"").toString().trim();
-					vendor_country = ifnull(vendor_rec.Billing_Country_Region,"").toString().trim();
+					vendor_city = ifnull(vendor_rec.Billing_City,"").trim();
+					vendor_country = ifnull(vendor_rec.Billing_Country_Region,"").trim();
 					if(vendor_city != "" && vendor_country != "")
 					{
 						vendor_origin = vendor_city + ", " + vendor_country;
@@ -128,260 +168,259 @@ map Widget.logistics(string quo_data)
 						vendor_origin = vendor_city + vendor_country;
 					}
 				}
+				forwarder_id = "";
 				forwarder_name = "";
 				if(s.Forwarder != null)
 				{
+					forwarder_id = s.Forwarder.toString();
 					fw_rec = Vendors[ID == s.Forwarder];
 					if(fw_rec.count() > 0)
 					{
-						forwarder_name = ifnull(fw_rec.Forwarder_Short_Code,"").toString();
+						forwarder_name = ifnull(fw_rec.Forwarder_Short_Code,"").trim();
 						if(forwarder_name == "")
 						{
-							forwarder_name = ifnull(fw_rec.Display_Name,ifnull(fw_rec.Company_Name,"")).toString();
+							forwarder_name = ifnull(fw_rec.Display_Name,"").trim();
+						}
+						if(forwarder_name == "")
+						{
+							forwarder_name = ifnull(fw_rec.Company_Name,"").trim();
 						}
 					}
 				}
 				line_ids = List();
-				for each  sl in Costing_Lineitem[Shipment == s.ID && Cost_Analysis == est_id]
+				for each sl in Costing_Lineitem[Shipment == s.ID && Cost_Analysis == est_id]
 				{
 					line_ids.add(sl.ID.toString());
 				}
 				row = Map();
 				row.put("id",s.ID.toString());
-				row.put("no",ifnull(s.Shipment_No,"").toString());
+				row.put("no",ifnull(s.Shipment_No,""));
 				row.put("vendor_id",s.Vendor.toString());
 				row.put("vendor",vendor_name);
 				row.put("vendor_origin",vendor_origin);
-				row.put("origin",ifnull(s.Origin,"").toString());
-				row.put("sourcing",ifnull(s.Sourcing,"").toString());
-				row.put("mode",ifnull(s.Mode,"").toString());
-				row.put("weight_kg",ifnull(s.Weight_kg,"").toString());
-				row.put("led_sqm",ifnull(s.LED_Area_Sqm,"").toString());
-				row.put("cbm",ifnull(s.CBM,"").toString());
-				row.put("forwarder_id",ifnull(s.Forwarder,"").toString());
+				row.put("origin",ifnull(s.Origin,""));
+				row.put("sourcing",ifnull(s.Sourcing,""));
+				row.put("mode",ifnull(s.Mode,""));
+				row.put("weight_kg","");
+				if(s.Weight_kg != null)
+				{
+					row.put("weight_kg",s.Weight_kg.toString());
+				}
+				row.put("led_sqm","");
+				if(s.LED_Area_Sqm != null)
+				{
+					row.put("led_sqm",s.LED_Area_Sqm.toString());
+				}
+				row.put("cbm","");
+				if(s.CBM != null)
+				{
+					row.put("cbm",s.CBM.toString());
+				}
+				row.put("forwarder_id",forwarder_id);
 				row.put("forwarder",forwarder_name);
-				row.put("quote_amount",ifnull(s.Forwarder_Quote_Amount,"").toString());
-				row.put("quote_file",ifnull(s.Forwarder_quote,"").toString());
+				row.put("quote_amount","");
+				if(s.Forwarder_Quote_Amount != null)
+				{
+					row.put("quote_amount",s.Forwarder_Quote_Amount.toString());
+				}
+				row.put("quote_file","");
+				if(s.Forwarder_quote != null)
+				{
+					row.put("quote_file",s.Forwarder_quote.toString());
+				}
+				row.put("modified","");
 				if(s.Modified_Time != null)
 				{
-					row.put("modified",s.Modified_Time.toString("dd MMM yyyy"));
+					row.put("modified",s.Modified_Time.toString("dd-MMM-yyyy"));
 				}
 				row.put("lines",line_ids);
 				shipments.add(row);
 			}
-			// ---------- Customs % per cost line ----------
-			customs = Map();
-			for each  cl in Costing_Lineitem[Cost_Analysis == est_id]
-			{
-				if(cl.Customs_Percentage != null)
-				{
-					customs.put(cl.ID.toString(),cl.Customs_Percentage.toString());
-				}
-			}
 			// ---------- Local transport & delivery ----------
 			transport = List();
-			for each  t in Local_Transport[Cost_Analysis == est_id] sort by Sort
+			for each t in Local_Transport[Cost_Analysis == est_id] sort by Sort
 			{
 				trow = Map();
 				trow.put("id",t.ID.toString());
-				trow.put("movement",ifnull(t.Movement,"").toString());
-				trow.put("from",ifnull(t.From_field,"").toString());
-				trow.put("to",ifnull(t.To_field,"").toString());
-				trow.put("zone",ifnull(t.Zone,"").toString());
-				trow.put("qty",ifnull(t.Trips_Qty,1).toString());
-				trow.put("rate",ifnull(t.Rate,0).toString());
-				trow.put("sort",ifnull(t.Sort,0).toString());
+				trow.put("movement",ifnull(t.Movement,""));
+				trow.put("from",ifnull(t.From_field,""));
+				trow.put("to",ifnull(t.To_field,""));
+				trow.put("zone",ifnull(t.Zone,""));
+				trow.put("qty",ifnull(t.Trips_Qty,1));
+				trow.put("rate",ifnull(t.Rate,0));
+				trow.put("sort",ifnull(t.Sort,0));
 				transport.add(trow);
 			}
-			// ---------- Fees: summary of the shipment fees + one-off fees of this deal ----------
+			// ---------- Fees: summary rows (Estimate set) + one-off rows of this deal (Estimate empty) ----------
 			fees = List();
-			for each  f in Fees[Estimate == est_id && Shipment == null] sort by Sort
+			for each f in Fees[Estimate == est_id && Shipment == null] sort by Sort
 			{
 				frow = Map();
 				frow.put("id",f.ID.toString());
-				frow.put("fee",ifnull(f.Fee,"").toString());
-				frow.put("applies",ifnull(f.Applies_to,"").toString());
-				frow.put("rate",ifnull(f.Rate,0).toString());
-				frow.put("qty",ifnull(f.Qty,0).toString());
+				frow.put("fee",ifnull(f.Fee,""));
+				frow.put("applies",ifnull(f.Applies_to,""));
+				frow.put("rate",ifnull(f.Rate,0));
+				frow.put("qty",ifnull(f.Qty,0));
 				frow.put("oneoff",false);
 				fees.add(frow);
 			}
-			for each  f2 in Fees[Cost_Analysis == est_id && Estimate == null && Shipment == null] sort by Sort
+			for each f2 in Fees[Cost_Analysis == est_id && Estimate == null && Shipment == null] sort by Sort
 			{
 				orow = Map();
 				orow.put("id",f2.ID.toString());
-				orow.put("fee",ifnull(f2.Fee,"").toString());
-				orow.put("applies",ifnull(f2.Applies_to,"This deal").toString());
-				orow.put("rate",ifnull(f2.Rate,0).toString());
-				orow.put("qty",ifnull(f2.Qty,1).toString());
+				orow.put("fee",ifnull(f2.Fee,""));
+				orow.put("applies","This deal");
+				orow.put("rate",ifnull(f2.Rate,0));
+				orow.put("qty",ifnull(f2.Qty,1));
 				orow.put("oneoff",true);
 				fees.add(orow);
 			}
-			// ---------- Documents uploaded for this quote ----------
-			documents = List();
-			for each  d in Logistics_Document[Cost_Analysis == est_id] sort by Added_Time desc
-			{
-				drow = Map();
-				drow.put("id",d.ID.toString());
-				drow.put("shipment_id",ifnull(d.Shipment,"").toString());
-				drow.put("type",ifnull(d.Document_Type,"").toString());
-				drow.put("from",ifnull(d.From_field,"").toString());
-				drow.put("amount",ifnull(d.Amount,"").toString());
-				if(d.Document_Date != null)
-				{
-					drow.put("date",d.Document_Date.toString("dd MMM yyyy"));
-				}
-				drow.put("status",ifnull(d.Status,"").toString());
-				drow.put("file",ifnull(d.File_field,"").toString());
-				documents.add(drow);
-			}
 			// ---------- Pick lists ----------
 			forwarders = List();
-			for each  fw in Vendors[Is_Forwarder == true && Status != "Inactive"]
+			for each fw in Vendors[Is_Forwarder == true && Status != "Inactive"]
 			{
-				fw_label = ifnull(fw.Forwarder_Short_Code,"").toString();
+				fw_label = ifnull(fw.Forwarder_Short_Code,"").trim();
 				if(fw_label == "")
 				{
-					fw_label = ifnull(fw.Display_Name,ifnull(fw.Company_Name,"")).toString();
+					fw_label = ifnull(fw.Display_Name,"").trim();
 				}
-				forwarders.add({"id":fw.ID.toString(),"name":fw_label});
+				if(fw_label == "")
+				{
+					fw_label = ifnull(fw.Company_Name,"").trim();
+				}
+				fwm = Map();
+				fwm.put("id",fw.ID.toString());
+				fwm.put("name",fw_label);
+				forwarders.add(fwm);
 			}
 			warehouses = List();
-			for each  wh in Warehouse[Active == true]
+			for each wh in Warehouse[Active == true]
 			{
-				wh_label = ifnull(wh.Warehouse_Name,"").toString();
-				if(ifnull(wh.City,"") != "")
+				wh_label = ifnull(wh.Warehouse_Name,"").trim();
+				wh_city = ifnull(wh.City,"").trim();
+				if(wh_city != "")
 				{
-					wh_label = wh_label + " - " + wh.City;
+					wh_label = wh_label + " - " + wh_city;
 				}
 				warehouses.add(wh_label);
 			}
 			site_label = "Site";
-			if(ifnull(est.Project_Reference,"") != "")
+			site_ref = ifnull(est.Project_Reference,"").trim();
+			if(site_ref != "")
 			{
-				site_label = "Site - " + est.Project_Reference;
+				site_label = "Site - " + site_ref;
 			}
-			response = {"status":"success","deal":deal,"master":master,"shipments":shipments,"customs":customs,"transport":transport,"fees":fees,"documents":documents,"forwarders":forwarders,"warehouses":warehouses,"site":site_label};
+			response.put("status","success");
+			response.put("deal",deal);
+			response.put("master",master);
+			response.put("shipments",shipments);
+			response.put("transport",transport);
+			response.put("fees",fees);
+			response.put("forwarders",forwarders);
+			response.put("warehouses",warehouses);
+			response.put("site",site_label);
 		}
-		// ================= Shipment inputs (mode, weight, origin, quote ...) =================
+		// ================= Shipment inputs (origin, sourcing, mode, weight, CBM, forwarder quote) =================
 		else if(action == "save_shipment")
 		{
-			shp_text = ifnull(req.get("shipment_id"),"").toString();
-			shp = Shipment[ID == 0];
-			if(shp_text.isNumber())
+			shp_text = ifnull(req.get("shipment_id"),"").toString().trim();
+			shp_id = 0;
+			if(shp_text.matches("[0-9]+"))
 			{
-				shp = Shipment[ID == shp_text.toLong() && Cost_Analysis == est_id];
+				shp_id = shp_text.toLong();
 			}
-			if(shp.count() == 0)
+			shp = Shipment[ID == shp_id && Cost_Analysis == est_id];
+			if(shp_id == 0 || shp.count() == 0)
 			{
-				return {"status":"error","code":"NOT_FOUND","message":"Shipment not found - save the cost analysis first"};
-			}
-			fields = Map();
-			if(req.get("fields") != null)
-			{
-				fields = req.get("fields").toMap();
-			}
-			if(fields.containKey("origin"))
-			{
-				shp.Origin=ifnull(fields.get("origin"),"").toString();
-			}
-			if(fields.containKey("sourcing"))
-			{
-				shp.Sourcing=ifnull(fields.get("sourcing"),"").toString();
-			}
-			if(fields.containKey("mode"))
-			{
-				shp.Mode=ifnull(fields.get("mode"),"").toString();
-			}
-			if(fields.containKey("weight_kg"))
-			{
-				w_text = ifnull(fields.get("weight_kg"),"").toString();
-				if(w_text.matches("[0-9]*\\.?[0-9]+"))
-				{
-					shp.Weight_kg=w_text.toDecimal();
-				}
-				else
-				{
-					shp.Weight_kg=null;
-				}
-			}
-			if(fields.containKey("led_sqm"))
-			{
-				a_text = ifnull(fields.get("led_sqm"),"").toString();
-				if(a_text.matches("[0-9]*\\.?[0-9]+"))
-				{
-					shp.LED_Area_Sqm=a_text.toDecimal();
-				}
-				else
-				{
-					shp.LED_Area_Sqm=null;
-				}
-			}
-			if(fields.containKey("cbm"))
-			{
-				c_text = ifnull(fields.get("cbm"),"").toString();
-				if(c_text.matches("[0-9]*\\.?[0-9]+"))
-				{
-					shp.CBM=c_text.toDecimal();
-				}
-				else
-				{
-					shp.CBM=null;
-				}
-			}
-			if(fields.containKey("forwarder_id"))
-			{
-				fw_text = ifnull(fields.get("forwarder_id"),"").toString();
-				if(fw_text.isNumber())
-				{
-					shp.Forwarder=fw_text.toLong();
-				}
-				else
-				{
-					shp.Forwarder=null;
-				}
-			}
-			if(fields.containKey("quote_amount"))
-			{
-				q_text = ifnull(fields.get("quote_amount"),"").toString();
-				if(q_text.matches("[0-9]*\\.?[0-9]+"))
-				{
-					shp.Forwarder_Quote_Amount=q_text.toDecimal();
-				}
-				else
-				{
-					shp.Forwarder_Quote_Amount=null;
-				}
-			}
-			// Same steps as the Shipment workflow (a Deluge update does not run it)
-			thisapp.Logistics.Calculate_Freight(shp.ID);
-			thisapp.Logistics.Create_Shipment_Fees(shp.ID);
-			thisapp.Logistics.Update_Shipment_Total(shp.ID);
-			response = {"status":"success","shipment_id":shp.ID.toString()};
-		}
-		// ================= Customs % of one cost line =================
-		else if(action == "save_line_customs")
-		{
-			line_text = ifnull(req.get("line_id"),"").toString();
-			if(!line_text.isNumber())
-			{
-				return {"status":"error","code":"INVALID","message":"Missing line id"};
-			}
-			cline = Costing_Lineitem[ID == line_text.toLong() && Cost_Analysis == est_id];
-			if(cline.count() == 0)
-			{
-				return {"status":"error","code":"NOT_FOUND","message":"Line not found - save the cost analysis first"};
-			}
-			p_text = ifnull(req.get("percent"),"").toString();
-			if(p_text.matches("[0-9]*\\.?[0-9]+"))
-			{
-				cline.Customs_Percentage=p_text.toDecimal();
+				err_code = "NOT_FOUND";
+				err_msg = "Shipment not found - save the cost analysis first";
 			}
 			else
 			{
-				cline.Customs_Percentage=null;
+				fields = Map();
+				if(req.get("fields") != null)
+				{
+					fields = req.get("fields").toMap();
+				}
+				if(fields.containKey("origin"))
+				{
+					shp.Origin=ifnull(fields.get("origin"),"").toString();
+				}
+				if(fields.containKey("sourcing"))
+				{
+					shp.Sourcing=ifnull(fields.get("sourcing"),"").toString();
+				}
+				if(fields.containKey("mode"))
+				{
+					shp.Mode=ifnull(fields.get("mode"),"").toString();
+				}
+				if(fields.containKey("weight_kg"))
+				{
+					w_text = ifnull(fields.get("weight_kg"),"").toString().trim();
+					if(w_text.matches("[0-9]*[.]?[0-9]+"))
+					{
+						shp.Weight_kg=w_text.toDecimal();
+					}
+					else
+					{
+						shp.Weight_kg=null;
+					}
+				}
+				if(fields.containKey("led_sqm"))
+				{
+					a_text = ifnull(fields.get("led_sqm"),"").toString().trim();
+					if(a_text.matches("[0-9]*[.]?[0-9]+"))
+					{
+						shp.LED_Area_Sqm=a_text.toDecimal();
+					}
+					else
+					{
+						shp.LED_Area_Sqm=null;
+					}
+				}
+				if(fields.containKey("cbm"))
+				{
+					c_text = ifnull(fields.get("cbm"),"").toString().trim();
+					if(c_text.matches("[0-9]*[.]?[0-9]+"))
+					{
+						shp.CBM=c_text.toDecimal();
+					}
+					else
+					{
+						shp.CBM=null;
+					}
+				}
+				if(fields.containKey("forwarder_id"))
+				{
+					fw_text = ifnull(fields.get("forwarder_id"),"").toString().trim();
+					if(fw_text.matches("[0-9]+"))
+					{
+						shp.Forwarder=fw_text.toLong();
+					}
+					else
+					{
+						shp.Forwarder=null;
+					}
+				}
+				if(fields.containKey("quote_amount"))
+				{
+					q_text = ifnull(fields.get("quote_amount"),"").toString().trim();
+					if(q_text.matches("[0-9]*[.]?[0-9]+"))
+					{
+						shp.Forwarder_Quote_Amount=q_text.toDecimal();
+					}
+					else
+					{
+						shp.Forwarder_Quote_Amount=null;
+					}
+				}
+				// Same steps as the Shipment workflow (a script update does not run it)
+				thisapp.Logistics.Calculate_Freight(shp_id);
+				thisapp.Logistics.Create_Shipment_Fees(shp_id);
+				thisapp.Logistics.Update_Shipment_Total(shp_id);
+				response.put("status","success");
+				response.put("shipment_id",shp_text);
 			}
-			response = {"status":"success"};
 		}
 		// ================= Rates: this deal (Logistics) or the master template (Developer Parameters) =================
 		else if(action == "save_rates")
@@ -392,83 +431,107 @@ map Widget.logistics(string quo_data)
 			{
 				rates = req.get("rates").toMap();
 			}
+			freight_in = List();
+			if(rates.get("freight") != null)
+			{
+				freight_in = rates.get("freight").toString().toJSONList();
+			}
+			fees_in = List();
+			if(rates.get("fees") != null)
+			{
+				fees_in = rates.get("fees").toString().toJSONList();
+			}
+			zones_in = List();
+			if(rates.get("zones") != null)
+			{
+				zones_in = rates.get("zones").toString().toJSONList();
+			}
+			other_in = List();
+			if(rates.get("other") != null)
+			{
+				other_in = rates.get("other").toString().toJSONList();
+			}
 			if(scope == "master")
 			{
 				dp_rec = Developer_Parameters[ID != 0];
 				if(dp_rec.count() == 0)
 				{
-					return {"status":"error","code":"NOT_FOUND","message":"No Developer Parameters record"};
+					err_code = "NOT_FOUND";
+					err_msg = "No Developer Parameters record";
 				}
-				// Replace the grid rows: delete the old rows, then add the new ones (same pattern as Widget.terms)
-				dpo_old = List();
-				for each  dpo_x in dp_rec.Freight_Rates
+				else
 				{
-					dpo_old.add(dpo_x);
-				}
-				for each  dpo_x in dpo_old
-				{
-					dp_rec.Freight_Rates.delete(dpo_x);
-				}
-				for each  r1 in rates.get("freight").toString().toJSONList()
-				{
-					m1 = r1.toMap();
-					fr_row_m = Developer_Parameters.Freight_Rates();
-					fr_row_m.Mode=ifnull(m1.get("mode"),"").toString();
-					fr_row_m.Rate_Per_Kg=ifnull(m1.get("rate"),0).toString().toDecimal();
-					dp_rec.Freight_Rates.insert(fr_row_m);
-				}
-				dpo_old2 = List();
-				for each  dpo_y in dp_rec.Logistics_Fees
-				{
-					dpo_old2.add(dpo_y);
-				}
-				for each  dpo_y in dpo_old2
-				{
-					dp_rec.Logistics_Fees.delete(dpo_y);
-				}
-				for each  r2 in rates.get("fees").toString().toJSONList()
-				{
-					m2 = r2.toMap();
-					fee_row_m = Developer_Parameters.Logistics_Fees();
-					fee_row_m.Fee=ifnull(m2.get("fee"),"").toString();
-					fee_row_m.Air_Rate=ifnull(m2.get("air"),0).toString().toDecimal();
-					fee_row_m.Sea_Rate=ifnull(m2.get("sea"),0).toString().toDecimal();
-					fee_row_m.Free_Zone_Rate=ifnull(m2.get("fz"),0).toString().toDecimal();
-					fee_row_m.Sort=ifnull(m2.get("sort"),0).toString().toDecimal();
-					dp_rec.Logistics_Fees.insert(fee_row_m);
-				}
-				dpo_old3 = List();
-				for each  dpo_z in dp_rec.Local_Transport
-				{
-					dpo_old3.add(dpo_z);
-				}
-				for each  dpo_z in dpo_old3
-				{
-					dp_rec.Local_Transport.delete(dpo_z);
-				}
-				for each  r3 in rates.get("zones").toString().toJSONList()
-				{
-					m3 = r3.toMap();
-					lt_row_m = Developer_Parameters.Local_Transport();
-					lt_row_m.Zone=ifnull(m3.get("zone"),"").toString();
-					lt_row_m.Cities=ifnull(m3.get("cities"),"").toString();
-					lt_row_m.Rate=ifnull(m3.get("rate"),0).toString().toDecimal();
-					dp_rec.Local_Transport.insert(lt_row_m);
-				}
-				// Other settings: update the value of each row in place (keeps its units)
-				other_m = rates.get("other").toString().toJSONList();
-				for each  os_m in dp_rec.Other_Settings
-				{
-					for each  o1 in other_m
+					// Grids: delete the old rows, then add the new ones (same pattern as Widget.terms)
+					old_mf = List();
+					for each x_mf in dp_rec.Freight_Rates
 					{
-						om = o1.toMap();
-						if(om.get("setting") == os_m.Setting)
+						old_mf.add(x_mf);
+					}
+					for each y_mf in old_mf
+					{
+						dp_rec.Freight_Rates.delete(y_mf);
+					}
+					for each j_mf in freight_in
+					{
+						v_mf = j_mf.toMap();
+						r_mf = Developer_Parameters.Freight_Rates();
+						r_mf.Mode=ifnull(v_mf.get("mode"),"").toString();
+						r_mf.Rate_Per_Kg=ifnull(v_mf.get("rate"),"0").toString().toDecimal();
+						dp_rec.Freight_Rates.insert(r_mf);
+					}
+					old_me = List();
+					for each x_me in dp_rec.Logistics_Fees
+					{
+						old_me.add(x_me);
+					}
+					for each y_me in old_me
+					{
+						dp_rec.Logistics_Fees.delete(y_me);
+					}
+					for each j_me in fees_in
+					{
+						v_me = j_me.toMap();
+						r_me = Developer_Parameters.Logistics_Fees();
+						r_me.Fee=ifnull(v_me.get("fee"),"").toString();
+						r_me.Air_Rate=ifnull(v_me.get("air"),"0").toString().toDecimal();
+						r_me.Sea_Rate=ifnull(v_me.get("sea"),"0").toString().toDecimal();
+						r_me.Free_Zone_Rate=ifnull(v_me.get("fz"),"0").toString().toDecimal();
+						r_me.Sort=ifnull(v_me.get("sort"),"0").toString().toDecimal();
+						dp_rec.Logistics_Fees.insert(r_me);
+					}
+					old_mz = List();
+					for each x_mz in dp_rec.Local_Transport
+					{
+						old_mz.add(x_mz);
+					}
+					for each y_mz in old_mz
+					{
+						dp_rec.Local_Transport.delete(y_mz);
+					}
+					for each j_mz in zones_in
+					{
+						v_mz = j_mz.toMap();
+						r_mz = Developer_Parameters.Local_Transport();
+						r_mz.Zone=ifnull(v_mz.get("zone"),"").toString();
+						r_mz.Cities=ifnull(v_mz.get("cities"),"").toString();
+						r_mz.Rate=ifnull(v_mz.get("rate"),"0").toString().toDecimal();
+						dp_rec.Local_Transport.insert(r_mz);
+					}
+					// Other settings: change the value of each row in place (keeps its units)
+					for each x_mo in dp_rec.Other_Settings
+					{
+						for each j_mo in other_in
 						{
-							os_m.Value_field=ifnull(om.get("value"),0).toString().toDecimal();
+							v_mo = j_mo.toMap();
+							if(ifnull(v_mo.get("setting"),"").toString() == x_mo.Setting)
+							{
+								x_mo.Value_field=ifnull(v_mo.get("value"),"0").toString().toDecimal();
+							}
 						}
 					}
+					response.put("status","success");
+					response.put("scope","master");
 				}
-				response = {"status":"success","scope":"master"};
 			}
 			else
 			{
@@ -477,82 +540,81 @@ map Widget.logistics(string quo_data)
 					thisapp.Logistics.Create_Logistics_Record(est_id);
 				}
 				lg = Logistics[Cost_Analysis == est_id];
-				// Replace the grid rows: delete the old rows, then add the new ones (same pattern as Widget.terms)
-				lgo_old = List();
-				for each  lgo_x in lg.Freight_Rates
+				old_df = List();
+				for each x_df in lg.Freight_Rates
 				{
-					lgo_old.add(lgo_x);
+					old_df.add(x_df);
 				}
-				for each  lgo_x in lgo_old
+				for each y_df in old_df
 				{
-					lg.Freight_Rates.delete(lgo_x);
+					lg.Freight_Rates.delete(y_df);
 				}
-				for each  r1 in rates.get("freight").toString().toJSONList()
+				for each j_df in freight_in
 				{
-					m1 = r1.toMap();
-					fr_row_d = Logistics.Freight_Rates();
-					fr_row_d.Mode=ifnull(m1.get("mode"),"").toString();
-					fr_row_d.Rate_Per_Kg=ifnull(m1.get("rate"),0).toString().toDecimal();
-					lg.Freight_Rates.insert(fr_row_d);
+					v_df = j_df.toMap();
+					r_df = Logistics.Freight_Rates();
+					r_df.Mode=ifnull(v_df.get("mode"),"").toString();
+					r_df.Rate_Per_Kg=ifnull(v_df.get("rate"),"0").toString().toDecimal();
+					lg.Freight_Rates.insert(r_df);
 				}
-				lgo_old2 = List();
-				for each  lgo_y in lg.Logistics_Fees
+				old_de = List();
+				for each x_de in lg.Logistics_Fees
 				{
-					lgo_old2.add(lgo_y);
+					old_de.add(x_de);
 				}
-				for each  lgo_y in lgo_old2
+				for each y_de in old_de
 				{
-					lg.Logistics_Fees.delete(lgo_y);
+					lg.Logistics_Fees.delete(y_de);
 				}
-				for each  r2 in rates.get("fees").toString().toJSONList()
+				for each j_de in fees_in
 				{
-					m2 = r2.toMap();
-					fee_row_d = Logistics.Logistics_Fees();
-					fee_row_d.Fee=ifnull(m2.get("fee"),"").toString();
-					fee_row_d.Air_Rate=ifnull(m2.get("air"),0).toString().toDecimal();
-					fee_row_d.Sea_Rate=ifnull(m2.get("sea"),0).toString().toDecimal();
-					fee_row_d.Free_Zone_Rate=ifnull(m2.get("fz"),0).toString().toDecimal();
-					fee_row_d.Sort=ifnull(m2.get("sort"),0).toString().toDecimal();
-					lg.Logistics_Fees.insert(fee_row_d);
+					v_de = j_de.toMap();
+					r_de = Logistics.Logistics_Fees();
+					r_de.Fee=ifnull(v_de.get("fee"),"").toString();
+					r_de.Air_Rate=ifnull(v_de.get("air"),"0").toString().toDecimal();
+					r_de.Sea_Rate=ifnull(v_de.get("sea"),"0").toString().toDecimal();
+					r_de.Free_Zone_Rate=ifnull(v_de.get("fz"),"0").toString().toDecimal();
+					r_de.Sort=ifnull(v_de.get("sort"),"0").toString().toDecimal();
+					lg.Logistics_Fees.insert(r_de);
 				}
-				lgo_old3 = List();
-				for each  lgo_z in lg.Local_Transport
+				old_dz = List();
+				for each x_dz in lg.Local_Transport
 				{
-					lgo_old3.add(lgo_z);
+					old_dz.add(x_dz);
 				}
-				for each  lgo_z in lgo_old3
+				for each y_dz in old_dz
 				{
-					lg.Local_Transport.delete(lgo_z);
+					lg.Local_Transport.delete(y_dz);
 				}
-				for each  r3 in rates.get("zones").toString().toJSONList()
+				for each j_dz in zones_in
 				{
-					m3 = r3.toMap();
-					lt_row_d = Logistics.Local_Transport();
-					lt_row_d.Zone=ifnull(m3.get("zone"),"").toString();
-					lt_row_d.Cities=ifnull(m3.get("cities"),"").toString();
-					lt_row_d.Rate=ifnull(m3.get("rate"),0).toString().toDecimal();
-					lg.Local_Transport.insert(lt_row_d);
+					v_dz = j_dz.toMap();
+					r_dz = Logistics.Local_Transport();
+					r_dz.Zone=ifnull(v_dz.get("zone"),"").toString();
+					r_dz.Cities=ifnull(v_dz.get("cities"),"").toString();
+					r_dz.Rate=ifnull(v_dz.get("rate"),"0").toString().toDecimal();
+					lg.Local_Transport.insert(r_dz);
 				}
-				other_d = rates.get("other").toString().toJSONList();
-				for each  os_d in lg.Other_Settings
+				for each x_do in lg.Other_Settings
 				{
-					for each  o2 in other_d
+					for each j_do in other_in
 					{
-						odm = o2.toMap();
-						if(odm.get("setting") == os_d.Setting)
+						v_do = j_do.toMap();
+						if(ifnull(v_do.get("setting"),"").toString() == x_do.Setting)
 						{
-							os_d.Value_field=ifnull(odm.get("value"),0).toString().toDecimal();
+							x_do.Value_field=ifnull(v_do.get("value"),"0").toString().toDecimal();
 						}
 					}
 				}
 				// Same as the Logistics workflow: new rates -> freight, fees and totals of every shipment
-				for each  rs in Shipment[Cost_Analysis == est_id]
+				for each rs in Shipment[Cost_Analysis == est_id]
 				{
 					thisapp.Logistics.Calculate_Freight(rs.ID);
 					thisapp.Logistics.Create_Shipment_Fees(rs.ID);
 					thisapp.Logistics.Update_Shipment_Total(rs.ID);
 				}
-				response = {"status":"success","scope":"deal"};
+				response.put("status","success");
+				response.put("scope","deal");
 			}
 		}
 		// ================= Local transport row: add / update =================
@@ -563,28 +625,62 @@ map Widget.logistics(string quo_data)
 			{
 				row_in = req.get("row").toMap();
 			}
-			t_qty = ifnull(row_in.get("qty"),1).toString().toDecimal().round(0).toLong();
-			t_rate = ifnull(row_in.get("rate"),0).toString().toDecimal();
-			t_zone = ifnull(row_in.get("zone"),"").toString();
-			t_id_text = ifnull(row_in.get("id"),"").toString();
-			if(t_id_text.isNumber())
+			tq_text = ifnull(row_in.get("qty"),"1").toString().trim();
+			if(tq_text.contains("."))
+			{
+				tq_text = tq_text.getPrefix(".");
+			}
+			t_qty = 1;
+			if(tq_text.matches("[0-9]+"))
+			{
+				t_qty = tq_text.toLong();
+			}
+			tr_text = ifnull(row_in.get("rate"),"0").toString().trim();
+			t_rate = 0.0;
+			if(tr_text.matches("[0-9]*[.]?[0-9]+"))
+			{
+				t_rate = tr_text.toDecimal();
+			}
+			ts_text = ifnull(row_in.get("sort"),"0").toString().trim();
+			t_sort = 0.0;
+			if(ts_text.matches("[0-9]*[.]?[0-9]+"))
+			{
+				t_sort = ts_text.toDecimal();
+			}
+			t_total = t_qty * t_rate;
+			t_zone = ifnull(row_in.get("zone"),"").toString().trim();
+			if(t_zone == "")
+			{
+				t_zone = "Zone 1";
+			}
+			t_move = ifnull(row_in.get("movement"),"").toString().trim();
+			if(t_move == "")
+			{
+				t_move = "Movement";
+			}
+			t_from = ifnull(row_in.get("from"),"").toString();
+			t_to = ifnull(row_in.get("to"),"").toString();
+			t_id_text = ifnull(row_in.get("id"),"").toString().trim();
+			if(t_id_text.matches("[0-9]+"))
 			{
 				tr_rec = Local_Transport[ID == t_id_text.toLong() && Cost_Analysis == est_id];
 				if(tr_rec.count() == 0)
 				{
-					return {"status":"error","code":"NOT_FOUND","message":"Transport row not found"};
+					err_code = "NOT_FOUND";
+					err_msg = "Transport row not found";
 				}
-				tr_rec.Movement=ifnull(row_in.get("movement"),"").toString();
-				tr_rec.From_field=ifnull(row_in.get("from"),"").toString();
-				tr_rec.To_field=ifnull(row_in.get("to"),"").toString();
-				if(t_zone != "")
+				else
 				{
+					tr_rec.Movement=t_move;
+					tr_rec.From_field=t_from;
+					tr_rec.To_field=t_to;
 					tr_rec.Zone=t_zone;
+					tr_rec.Trips_Qty=t_qty;
+					tr_rec.Rate=t_rate;
+					tr_rec.Total=t_total;
+					response.put("status","success");
+					response.put("id",t_id_text);
 				}
-				tr_rec.Trips_Qty=t_qty;
-				tr_rec.Rate=t_rate;
-				tr_rec.Total=t_qty * t_rate;
-				response = {"status":"success","id":tr_rec.ID.toString()};
 			}
 			else
 			{
@@ -592,26 +688,27 @@ map Widget.logistics(string quo_data)
 				[
 					Added_User=zoho.loginuser
 					Cost_Analysis=est_id
-					Movement=ifnull(row_in.get("movement"),"").toString()
-					From_field=ifnull(row_in.get("from"),"").toString()
-					To_field=ifnull(row_in.get("to"),"").toString()
+					Movement=t_move
+					From_field=t_from
+					To_field=t_to
 					Zone=t_zone
 					Trips_Qty=t_qty
 					Rate=t_rate
-					Total=t_qty * t_rate
-					Sort=ifnull(row_in.get("sort"),0).toString().toDecimal()
+					Total=t_total
+					Sort=t_sort
 				];
-				response = {"status":"success","id":new_tr.toString()};
+				response.put("status","success");
+				response.put("id",new_tr.toString());
 			}
 		}
 		else if(action == "transport_delete")
 		{
-			del_text = ifnull(req.get("id"),"").toString();
-			if(del_text.isNumber())
+			del_text = ifnull(req.get("id"),"").toString().trim();
+			if(del_text.matches("[0-9]+"))
 			{
 				delete from Local_Transport[ID == del_text.toLong() && Cost_Analysis == est_id];
 			}
-			response = {"status":"success"};
+			response.put("status","success");
 		}
 		// ================= Fees: qty of a summary fee, or a one-off fee of this deal =================
 		else if(action == "fee_save")
@@ -621,181 +718,174 @@ map Widget.logistics(string quo_data)
 			{
 				fee_in = req.get("row").toMap();
 			}
-			f_qty = ifnull(fee_in.get("qty"),1).toString().toDecimal().round(0).toLong();
-			f_rate = ifnull(fee_in.get("rate"),0).toString().toDecimal();
-			f_id_text = ifnull(fee_in.get("id"),"").toString();
-			if(f_id_text.isNumber())
+			fq_text = ifnull(fee_in.get("qty"),"1").toString().trim();
+			if(fq_text.contains("."))
+			{
+				fq_text = fq_text.getPrefix(".");
+			}
+			f_qty = 1;
+			if(fq_text.matches("[0-9]+"))
+			{
+				f_qty = fq_text.toLong();
+			}
+			fr_text = ifnull(fee_in.get("rate"),"0").toString().trim();
+			f_rate = 0.0;
+			if(fr_text.matches("[0-9]*[.]?[0-9]+"))
+			{
+				f_rate = fr_text.toDecimal();
+			}
+			f_name = ifnull(fee_in.get("fee"),"").toString().trim();
+			f_id_text = ifnull(fee_in.get("id"),"").toString().trim();
+			if(f_id_text.matches("[0-9]+"))
 			{
 				fee_rec = Fees[ID == f_id_text.toLong() && Cost_Analysis == est_id];
 				if(fee_rec.count() == 0)
 				{
-					return {"status":"error","code":"NOT_FOUND","message":"Fee not found"};
+					err_code = "NOT_FOUND";
+					err_msg = "Fee not found";
 				}
-				fee_rec.Qty=f_qty;
-				if(fee_rec.Estimate == null)
+				else
 				{
-					// one-off fee: name and rate are editable too
-					fee_rec.Fee=ifnull(fee_in.get("fee"),fee_rec.Fee).toString();
-					fee_rec.Rate=f_rate;
+					fee_rec.Qty=f_qty;
+					if(fee_rec.Estimate == null)
+					{
+						// one-off fee: name and rate can change too
+						if(f_name != "")
+						{
+							fee_rec.Fee=f_name;
+						}
+						fee_rec.Rate=f_rate;
+					}
+					cur_rate = ifnull(fee_rec.Rate,0);
+					fee_rec.Total=f_qty * cur_rate;
+					response.put("status","success");
+					response.put("id",f_id_text);
 				}
-				fee_rec.Total=f_qty * ifnull(fee_rec.Rate,0);
-				response = {"status":"success","id":fee_rec.ID.toString()};
 			}
 			else
 			{
-				country_id = est.Country;
-				if(country_id == null)
+				if(f_name == "")
 				{
-					country_id = Country[Index_field == 1].ID;
+					f_name = "Fee";
 				}
-				// Estimate stays empty: Logistics.Update_Estimate_Fees only rebuilds the summary lines (Estimate set)
+				f_total = f_qty * f_rate;
+				f_country = est.Country;
+				if(f_country == null)
+				{
+					f_country = Country[Index_field == 1].ID;
+				}
+				// Estimate stays empty: Logistics.Update_Estimate_Fees only rebuilds the summary rows (Estimate set)
 				new_fee = insert into Fees
 				[
 					Added_User=zoho.loginuser
 					Cost_Analysis=est_id
-					Country=country_id
-					Fee=ifnull(fee_in.get("fee"),"Fee").toString()
+					Country=f_country
+					Fee=f_name
 					Applies_to="This deal"
 					Rate=f_rate
 					Qty=f_qty
-					Total=f_qty * f_rate
+					Total=f_total
 					Sort=999
 				];
-				response = {"status":"success","id":new_fee.toString()};
+				response.put("status","success");
+				response.put("id",new_fee.toString());
 			}
 		}
 		else if(action == "fee_delete")
 		{
-			fd_text = ifnull(req.get("id"),"").toString();
-			if(fd_text.isNumber())
+			fd_text = ifnull(req.get("id"),"").toString().trim();
+			if(fd_text.matches("[0-9]+"))
 			{
 				fd_rec = Fees[ID == fd_text.toLong() && Cost_Analysis == est_id];
 				if(fd_rec.count() > 0)
 				{
 					if(fd_rec.Estimate == null && fd_rec.Shipment == null)
 					{
-						delete from Fees[ID == fd_rec.ID];
+						delete from Fees[ID == fd_text.toLong()];
 					}
 					else
 					{
-						// summary fee: remove it and the shipment fee lines it adds up
+						// summary fee: remove it and the shipment fee rows it adds up, then update the shipment totals
 						fd_name = ifnull(fd_rec.Fee,"");
 						delete from Fees[Cost_Analysis == est_id && Shipment != null && Fee == fd_name];
-						delete from Fees[ID == fd_rec.ID];
-						for each  fs in Shipment[Cost_Analysis == est_id]
+						delete from Fees[ID == fd_text.toLong()];
+						for each fs in Shipment[Cost_Analysis == est_id]
 						{
 							thisapp.Logistics.Update_Shipment_Total(fs.ID);
 						}
 					}
 				}
 			}
-			response = {"status":"success"};
+			response.put("status","success");
 		}
-		// ================= Document record (the widget uploads the file into it next) =================
-		else if(action == "doc_add")
-		{
-			doc_in = Map();
-			if(req.get("row") != null)
-			{
-				doc_in = req.get("row").toMap();
-			}
-			doc_shp = ifnull(doc_in.get("shipment_id"),"").toString();
-			doc_amount = ifnull(doc_in.get("amount"),"").toString();
-			new_doc = insert into Logistics_Document
-			[
-				Added_User=zoho.loginuser
-				Cost_Analysis=est_id
-				Document_Type=ifnull(doc_in.get("type"),"Other").toString()
-				From_field=ifnull(doc_in.get("from"),"").toString()
-				Document_Date=zoho.currentdate
-				Status="Filed"
-			];
-			doc_rec = Logistics_Document[ID == new_doc];
-			if(doc_shp.isNumber())
-			{
-				doc_rec.Shipment=doc_shp.toLong();
-			}
-			if(doc_amount.matches("[0-9]*\\.?[0-9]+"))
-			{
-				doc_rec.Amount=doc_amount.toDecimal();
-				doc_rec.Status="Received";
-			}
-			response = {"status":"success","id":new_doc.toString(),"report":"All_Logistics_Documents","field":"File_field"};
-		}
-		else if(action == "doc_delete")
-		{
-			dd_text = ifnull(req.get("id"),"").toString();
-			if(dd_text.isNumber())
-			{
-				delete from Logistics_Document[ID == dd_text.toLong() && Cost_Analysis == est_id];
-			}
-			response = {"status":"success"};
-		}
-		// ================= Download a file (forwarder quote of a shipment, or a document) =================
+		// ================= Download the forwarder quote of a shipment =================
 		else if(action == "file")
 		{
-			kind = ifnull(req.get("kind"),"").toString();
-			rec_text = ifnull(req.get("id"),"").toString();
-			if(!rec_text.isNumber())
-			{
-				return {"status":"error","message":"Unknown file"};
-			}
+			rec_text = ifnull(req.get("id"),"").toString().trim();
 			file_value = "";
-			file_url = "";
-			if(kind == "shipment")
+			if(rec_text.matches("[0-9]+"))
 			{
 				fs_rec = Shipment[ID == rec_text.toLong() && Cost_Analysis == est_id];
 				if(fs_rec.count() > 0)
 				{
-					file_value = ifnull(fs_rec.Forwarder_quote,"").toString();
+					if(fs_rec.Forwarder_quote != null)
+					{
+						file_value = fs_rec.Forwarder_quote.toString();
+					}
 				}
-				file_url = "https://www.zohoapis.com/creator/v2.1/data/2point0concepts/point0concepts/report/All_Shipments/" + rec_text + "/Forwarder_quote/download";
-			}
-			else
-			{
-				fd_doc = Logistics_Document[ID == rec_text.toLong() && Cost_Analysis == est_id];
-				if(fd_doc.count() > 0)
-				{
-					file_value = ifnull(fd_doc.File_field,"").toString();
-				}
-				file_url = "https://www.zohoapis.com/creator/v2.1/data/2point0concepts/point0concepts/report/All_Logistics_Documents/" + rec_text + "/File_field/download";
 			}
 			if(file_value == "")
 			{
-				return {"status":"error","message":"No file"};
+				err_code = "NOT_FOUND";
+				err_msg = "No file";
 			}
-			// dev / stage send their name, production sends no header (same as get_sku_options)
-			file_headers = Map();
-			if(thisapp.environment.linkname != "production")
+			else
 			{
-				file_headers.put("environment",thisapp.environment.linkname);
+				file_url = "https://www.zohoapis.com/creator/v2.1/data/2point0concepts/point0concepts/report/All_Shipments/" + rec_text + "/Forwarder_quote/download";
+				// dev / stage send their name, production sends no header (same as get_sku_options)
+				file_headers = Map();
+				if(thisapp.environment.linkname != "production")
+				{
+					file_headers.put("environment",thisapp.environment.linkname);
+				}
+				file_obj = invokeurl
+				[
+					url :file_url
+					type :GET
+					headers:file_headers
+					connection:"zoho_creator"
+				];
+				file_name = file_value;
+				if(file_name.contains("filepath="))
+				{
+					file_name = file_name.getSuffix("filepath=");
+				}
+				if(file_name.contains("_"))
+				{
+					file_name = file_name.getSuffix("_");
+				}
+				response.put("status","success");
+				response.put("name",file_name);
+				response.put("content",zoho.encryption.base64Encode(file_obj));
 			}
-			file_obj = invokeurl
-			[
-				url :file_url
-				type :GET
-				headers:file_headers
-				connection:"zoho_creator"
-			];
-			if(file_value.contains("filepath="))
-			{
-				file_value = file_value.getSuffix("filepath=");
-			}
-			file_name = file_value;
-			if(file_name.contains("_"))
-			{
-				file_name = file_name.getSuffix("_");
-			}
-			response = {"status":"success","name":file_name,"content":zoho.encryption.base64Encode(file_obj)};
 		}
 		else
 		{
-			response = {"status":"error","code":"UNKNOWN_ACTION","message":"Unknown action: " + action};
+			err_code = "UNKNOWN_ACTION";
+			err_msg = "Unknown action: " + action;
 		}
 	}
 	catch (e)
 	{
-		response = {"status":"error","code":"EXCEPTION","message":e.toString()};
+		err_code = "EXCEPTION";
+		err_msg = e.toString();
+	}
+	if(err_msg != "")
+	{
+		response = Map();
+		response.put("status","error");
+		response.put("code",err_code);
+		response.put("message",err_msg);
 	}
 	return response;
 }

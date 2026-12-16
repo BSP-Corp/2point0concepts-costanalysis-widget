@@ -1,0 +1,218 @@
+map Widget.logistics_docs(string quo_data)
+{
+	// Cost Analysis widget - Logistics tab: documents of the quote + customs % per cost line
+	// (called by Widget.cost_analysis_api, fn = "logistics_docs").
+	// Create FIRST: form Logistics_Document (report All_Logistics_Documents) and the decimal field
+	// Costing_Lineitem.Customs_Percentage. Until this function exists the widget still works (no documents, default customs).
+	response = Map();
+	err_code = "";
+	err_msg = "";
+	try
+	{
+		req = Map();
+		if(quo_data != null && quo_data.trim() != "")
+		{
+			req = quo_data.trim().toMap();
+		}
+		action = ifnull(req.get("action"),"get").toString().trim();
+		est_text = ifnull(req.get("estimate_id"),"").toString().trim();
+		est_id = 0;
+		if(est_text.matches("[0-9]+"))
+		{
+			est_id = est_text.toLong();
+		}
+		est = Estimate[ID == est_id];
+		if(est_id == 0 || est.count() == 0)
+		{
+			err_code = "NOT_FOUND";
+			err_msg = "Estimate not found";
+		}
+		// ================= GET: documents + customs % of each cost line =================
+		else if(action == "get")
+		{
+			customs = Map();
+			for each cl in Costing_Lineitem[Cost_Analysis == est_id]
+			{
+				if(cl.Customs_Percentage != null)
+				{
+					customs.put(cl.ID.toString(),cl.Customs_Percentage.toString());
+				}
+			}
+			documents = List();
+			for each d in Logistics_Document[Cost_Analysis == est_id] sort by Added_Time desc
+			{
+				drow = Map();
+				drow.put("id",d.ID.toString());
+				drow.put("shipment_id","");
+				if(d.Shipment != null)
+				{
+					drow.put("shipment_id",d.Shipment.toString());
+				}
+				drow.put("type",ifnull(d.Document_Type,""));
+				drow.put("from",ifnull(d.From_field,""));
+				drow.put("amount","");
+				if(d.Amount != null)
+				{
+					drow.put("amount",d.Amount.toString());
+				}
+				drow.put("date","");
+				if(d.Document_Date != null)
+				{
+					drow.put("date",d.Document_Date.toString("dd-MMM-yyyy"));
+				}
+				drow.put("status",ifnull(d.Status,""));
+				drow.put("file","");
+				if(d.File_field != null)
+				{
+					drow.put("file",d.File_field.toString());
+				}
+				documents.add(drow);
+			}
+			response.put("status","success");
+			response.put("customs",customs);
+			response.put("documents",documents);
+		}
+		// ================= Customs % of one cost line =================
+		else if(action == "save_line_customs")
+		{
+			line_text = ifnull(req.get("line_id"),"").toString().trim();
+			line_id = 0;
+			if(line_text.matches("[0-9]+"))
+			{
+				line_id = line_text.toLong();
+			}
+			cline = Costing_Lineitem[ID == line_id && Cost_Analysis == est_id];
+			if(line_id == 0 || cline.count() == 0)
+			{
+				err_code = "NOT_FOUND";
+				err_msg = "Line not found - save the cost analysis first";
+			}
+			else
+			{
+				p_text = ifnull(req.get("percent"),"").toString().trim();
+				if(p_text.matches("[0-9]*[.]?[0-9]+"))
+				{
+					cline.Customs_Percentage=p_text.toDecimal();
+				}
+				else
+				{
+					cline.Customs_Percentage=null;
+				}
+				response.put("status","success");
+			}
+		}
+		// ================= New document record (the widget uploads the file into File_field next) =================
+		else if(action == "doc_add")
+		{
+			doc_in = Map();
+			if(req.get("row") != null)
+			{
+				doc_in = req.get("row").toMap();
+			}
+			doc_type = ifnull(doc_in.get("type"),"Other").toString();
+			doc_from = ifnull(doc_in.get("from"),"").toString();
+			doc_shp = ifnull(doc_in.get("shipment_id"),"").toString().trim();
+			doc_amount = ifnull(doc_in.get("amount"),"").toString().trim();
+			new_doc = insert into Logistics_Document
+			[
+				Added_User=zoho.loginuser
+				Cost_Analysis=est_id
+				Document_Type=doc_type
+				From_field=doc_from
+				Document_Date=zoho.currentdate
+				Status="Filed"
+			];
+			doc_rec = Logistics_Document[ID == new_doc];
+			if(doc_shp.matches("[0-9]+"))
+			{
+				doc_rec.Shipment=doc_shp.toLong();
+			}
+			if(doc_amount.matches("[0-9]*[.]?[0-9]+"))
+			{
+				doc_rec.Amount=doc_amount.toDecimal();
+				doc_rec.Status="Received";
+			}
+			response.put("status","success");
+			response.put("id",new_doc.toString());
+			response.put("report","All_Logistics_Documents");
+			response.put("field","File_field");
+		}
+		else if(action == "doc_delete")
+		{
+			dd_text = ifnull(req.get("id"),"").toString().trim();
+			if(dd_text.matches("[0-9]+"))
+			{
+				delete from Logistics_Document[ID == dd_text.toLong() && Cost_Analysis == est_id];
+			}
+			response.put("status","success");
+		}
+		// ================= Download the file of a document =================
+		else if(action == "file")
+		{
+			rec_text = ifnull(req.get("id"),"").toString().trim();
+			file_value = "";
+			if(rec_text.matches("[0-9]+"))
+			{
+				fd_doc = Logistics_Document[ID == rec_text.toLong() && Cost_Analysis == est_id];
+				if(fd_doc.count() > 0)
+				{
+					if(fd_doc.File_field != null)
+					{
+						file_value = fd_doc.File_field.toString();
+					}
+				}
+			}
+			if(file_value == "")
+			{
+				err_code = "NOT_FOUND";
+				err_msg = "No file";
+			}
+			else
+			{
+				file_url = "https://www.zohoapis.com/creator/v2.1/data/2point0concepts/point0concepts/report/All_Logistics_Documents/" + rec_text + "/File_field/download";
+				file_headers = Map();
+				if(thisapp.environment.linkname != "production")
+				{
+					file_headers.put("environment",thisapp.environment.linkname);
+				}
+				file_obj = invokeurl
+				[
+					url :file_url
+					type :GET
+					headers:file_headers
+					connection:"zoho_creator"
+				];
+				file_name = file_value;
+				if(file_name.contains("filepath="))
+				{
+					file_name = file_name.getSuffix("filepath=");
+				}
+				if(file_name.contains("_"))
+				{
+					file_name = file_name.getSuffix("_");
+				}
+				response.put("status","success");
+				response.put("name",file_name);
+				response.put("content",zoho.encryption.base64Encode(file_obj));
+			}
+		}
+		else
+		{
+			err_code = "UNKNOWN_ACTION";
+			err_msg = "Unknown action: " + action;
+		}
+	}
+	catch (e)
+	{
+		err_code = "EXCEPTION";
+		err_msg = e.toString();
+	}
+	if(err_msg != "")
+	{
+		response = Map();
+		response.put("status","error");
+		response.put("code",err_code);
+		response.put("message",err_msg);
+	}
+	return response;
+}

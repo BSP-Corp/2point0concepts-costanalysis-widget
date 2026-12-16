@@ -81,8 +81,9 @@ function LogisticsDocs({ data, estimateId, shipments, readOnly, onChanged, onErr
     <div className="lg-docs">
       <div className="lg-dhead">
         <b>Documents for this quote</b><span className="ca-muted">Forwarder quotes, packing lists and anything uploaded · {rows.length} file{rows.length === 1 ? '' : 's'}</span>
-        {!readOnly && <button type="button" className="lg-btn is-light" onClick={() => setAdding((v) => !v)}>⤒ Upload document</button>}
+        {!readOnly && data.docsReady && <button type="button" className="lg-btn is-light" onClick={() => setAdding((v) => !v)}>⤒ Upload document</button>}
       </div>
+      {!data.docsReady && <div className="ca-warn">Uploading documents needs the Logistics_Document form and the function Widget.logistics_docs in Creator. Forwarder quotes still show here.</div>}
       {adding && (
         <div className="lg-dadd">
           <input type="file" onChange={(e) => setF({ ...f, file: e.target.files[0] || null })} />

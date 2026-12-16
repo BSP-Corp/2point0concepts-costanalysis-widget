@@ -67,7 +67,7 @@ const later = (v) => new Promise((res) => setTimeout(() => res(v), 120));
 
 export function mockLogisticsGet(lines) {
   if (!db) init(lines);
-  return later({ status: 'success', ...clone(db) });
+  return later({ status: 'success', ...clone(db), docsReady: true });
 }
 export function mockLogisticsSave(q) {
   const ok = (extra) => later({ status: 'success', ...extra });
