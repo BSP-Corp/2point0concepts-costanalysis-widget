@@ -2337,13 +2337,12 @@ html,body{background:#f6f7fa}
 .app.ca.lg-pop-float .lg-btn.is-primary{border:0;background:var(--ca-grad);color:#fff;font-weight:700}
 .app.ca.lg-pop-float .lg-btn.is-primary:hover:not(:disabled){filter:brightness(1.1);color:#fff}
 .app.ca.lg-pop-float .lg-btn:disabled{opacity:.5;cursor:default}
-/* Logistics total rows: simple light row (dark bold text, line on top) instead of the blue gradient blocks */
-.app.ca .lg-table tfoot td{background:#f5f6fb;color:#111827;font-weight:700;padding:7px 8px;border:0;border-top:2px solid #c7cdfa}
-.app.ca .lg-table tfoot tr td:first-child{border-radius:0 0 0 11px;color:var(--ca-acc)}
-.app.ca .lg-table tfoot tr td:last-child{border-radius:0 0 11px 0}
-.app.ca .lg-alloc tfoot .lg-big{font-size:13px;color:var(--ca-acc)}
-.app.ca .lg-rates tr.lg-sum td{background:#f5f6fb;color:#111827;font-weight:700;border-top:2px solid #c7cdfa}
-.app.ca .lg-rates tr.lg-sum td:first-child{color:var(--ca-acc)}
+/* Logistics total rows (as the artifact): ONE blue gradient across the whole row, white bold numbers, rounded bottom */
+.app.ca .lg-table tfoot tr{background:var(--ca-grad);clip-path:inset(0 round 0 0 11px 11px)}
+.app.ca .lg-table tfoot td{background:transparent;color:#fff;font-weight:700;padding:8px;border:0}
+.app.ca .lg-table tfoot tr td:first-child,.app.ca .lg-table tfoot tr td:last-child{border-radius:0}
+.app.ca .lg-alloc tfoot .lg-big{font-size:13px;color:#fff}
+.app.ca .lg-table tfoot .lg-chip.is-bad{background:#fff;color:#be123c;font-size:11px;padding:2px 10px}
 /* Logistics colour coding (as the artifact): weight inputs = yellow band, chargeable / rate / freight = lavender band,
    kept on both the shipment rows and their work package lines (the row backgrounds used to hide them) */
 .app.ca .lg-ship tr.lg-sh td.lg-wt{background:#fbf5d8}
