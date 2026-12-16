@@ -15,6 +15,8 @@ export const BUNDLE = {
     estimateCountryId: 'CTY_KSA',   // Estimate.Country (header dropdown); countries = Country records with Index 1 (UAE) / 2 (KSA)
     countries: [{ id: 'CTY_UAE', name: 'United Arab Emirates', code: 'UAE', currency: 'AED' }, { id: 'CTY_KSA', name: 'Saudi Arabia', code: 'SAR', currency: 'SAR' }],
     tax: { rate: 15, name: 'VAT 15%' },
+    divisionId: 'DIV_AV',   // Estimate.Division (first from the CRM deal); divisions = Reporting_Tags Division options
+    divisions: [{ id: 'DIV_AV', name: 'Audio Visual', code: 'AV' }, { id: 'DIV_DS', name: 'Digital Signage', code: 'DS' }, { id: 'DIV_SH', name: 'Shared/Overhead', code: 'SH' }],
     fx: { base: 'SAR', asOf: '', stale: false, missing: [] }   // asOf '' = fixed official pegs
   },
   deal: {

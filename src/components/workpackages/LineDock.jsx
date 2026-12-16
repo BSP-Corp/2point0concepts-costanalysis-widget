@@ -10,7 +10,7 @@ const INCOMPLETE = 'Add a SKU or an item description, and a quantity above 0.';
 // Same starting values as a line added with Add Line Item (App addLine).
 export const blankLine = (workPackageId) => ({
   id: 'draft', isNew: true, workPackageId, ids: {},
-  category: '', type: '', vendor: '', brand: '', model: '', sku: '', productId: '', description: '', uom: '', warranty: '', extendedWarranty: '',
+  category: '', type: '', vendor: '', brand: '', model: '', sku: '', productId: '', description: '', uom: '', division: '', warranty: '', extendedWarranty: '',
   quantity: 1, unitCost: 0, markup: 20, unitPrice: 0
 });
 

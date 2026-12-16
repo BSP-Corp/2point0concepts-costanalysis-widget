@@ -9,7 +9,7 @@ import { yearsText } from './format.js';
 
 const LABEL = {
   vendor: 'Vendor', category: 'Category', type: 'Type', brand: 'Brand', model: 'Model', sku: 'SKU', description: 'Item Description',
-  uom: 'Unit of Measurement', warranty: 'Warranty', extendedWarranty: 'Extended Warranty', quantity: 'Quantity', markup: 'Mark Up', unitCost: 'Unit Cost', unitPrice: 'Unit Price'
+  uom: 'Unit of Measurement', division: 'Division', warranty: 'Warranty', extendedWarranty: 'Extended Warranty', quantity: 'Quantity', markup: 'Mark Up', unitCost: 'Unit Cost', unitPrice: 'Unit Price'
 };
 const MONEY = new Set(['unitCost', 'unitPrice']);
 const n2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

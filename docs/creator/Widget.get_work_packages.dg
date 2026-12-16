@@ -1,4 +1,4 @@
-map Widget.get_work_packages(string quo_data)
+				 map Widget.get_work_packages(string quo_data)
 {
 	response = Map();
 	try
@@ -127,7 +127,7 @@ map Widget.get_work_packages(string quo_data)
 					skuCode = "";
 					skuName = "";
 					unitName = "";
-					lookupIds = {"category":"","type":"","brand":"","sku":"","vendor":"","uom":"","currency":ifnull(costLine.Currency,"").toString()};
+					lookupIds = {"category":"","type":"","brand":"","sku":"","vendor":"","uom":"","division":"","currency":ifnull(costLine.Currency,"").toString()};
 					productWarranty = 0;
 					if(costLine.Category != null)
 					{
@@ -164,6 +164,13 @@ map Widget.get_work_packages(string quo_data)
 					{
 						unitName = ifnull(costLine.Unit_of_Measurement.Unit_Name,"");
 						lookupIds.put("uom",costLine.Unit_of_Measurement.toString());
+					}
+					// Division of the line (Reporting_Tags option)
+					divisionName = "";
+					if(costLine.Division != null)
+					{
+						divisionName = ifnull(costLine.Division.Tag_Name,"");
+						lookupIds.put("division",costLine.Division.toString());
 					}
 					lineTaxRate = countryTaxRate;
 					lineTaxName = countryTaxName;
@@ -213,7 +220,7 @@ map Widget.get_work_packages(string quo_data)
 					}
 					unitCost = (ifnull(costLine.Unit_Cost_AED,0.0).toDecimal() * fxFactor).round(2);
 					unitPrice = (ifnull(costLine.Unit_Price,0.0).toDecimal() * fxFactor).round(2);
-					lineList.add({"id":costLine.ID.toString(),"workPackageId":packageIdByName.get(packageName),"ids":lookupIds,"category":categoryName,"type":typeName,"vendor":vendorName,"brand":brandName,"model":ifnull(costLine.Model,""),"sku":skuCode,"skuName":skuName,"productId":lookupIds.get("sku"),"specSheet":lineSpecSheet,"certifications":lineCertifications,"description":ifnull(costLine.Item_Description,""),"uom":unitName,"warranty":productWarranty,"extendedWarranty":ifnull(costLine.Extended_Warranty,0),"quantity":ifnull(costLine.Quantity,0.0).toDecimal(),"unitCost":unitCost,"markup":ifnull(costLine.Mark_Up,0.0).toDecimal().round(2),"unitPrice":unitPrice,"taxRate":lineTaxRate,"taxName":lineTaxName,"taxSource":lineTaxSource});
+					lineList.add({"id":costLine.ID.toString(),"workPackageId":packageIdByName.get(packageName),"ids":lookupIds,"category":categoryName,"type":typeName,"vendor":vendorName,"brand":brandName,"model":ifnull(costLine.Model,""),"sku":skuCode,"skuName":skuName,"productId":lookupIds.get("sku"),"specSheet":lineSpecSheet,"certifications":lineCertifications,"description":ifnull(costLine.Item_Description,""),"uom":unitName,"division":divisionName,"warranty":productWarranty,"extendedWarranty":ifnull(costLine.Extended_Warranty,0),"quantity":ifnull(costLine.Quantity,0.0).toDecimal(),"unitCost":unitCost,"markup":ifnull(costLine.Mark_Up,0.0).toDecimal().round(2),"unitPrice":unitPrice,"taxRate":lineTaxRate,"taxName":lineTaxName,"taxSource":lineTaxSource});
 				}
 				if(packageOrderByName.size() > 0)
 				{
@@ -237,7 +244,7 @@ map Widget.get_work_packages(string quo_data)
 					}
 					workPackages = sortedPackages;
 				}
-				// codes follow the shown order (WP01, WP02 ...)
+				// codes follow the shown order (WP01, WP02 …)
 				codeNo = 0;
 				for each  codeItem in workPackages
 				{
@@ -254,8 +261,7 @@ map Widget.get_work_packages(string quo_data)
 				response = {"status":"success","versionId":estimateId,"currency":baseCurrency,"fxMissing":fxMissing,"tax":{"rate":countryTaxRate,"name":countryTaxName},"workPackages":workPackages,"lines":lineList};
 			}
 		}
-	}
-	catch (error)
+	}	catch (error)
 	{
 		response = {"status":"error","code":"EXCEPTION","message":error.toString()};
 	}

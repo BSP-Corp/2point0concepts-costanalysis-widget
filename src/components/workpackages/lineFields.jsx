@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDivisions } from '../../lib/divisions.js';
 import { applyLineEdit, lineMath } from '../../lib/calc.js';
 import { yearsText } from '../../lib/format.js';
 import { useMoney } from '../../lib/money.js';
@@ -191,6 +192,9 @@ export function useLineFields(l, onEdit, onPatch, tried) {
   const notListed = state.status === 'ready' && !modelFiltered && !!brandVal && !!skuId && !(d.skus || []).some((x) => String(x.ID) === String(skuId));
   useEffect(() => { if (notListed) onPatch(l.id, { ...clearedProduct(l), countryCleared: true, ids: { sku: '', uom: '' } }); }, [notListed]);   // eslint-disable-line react-hooks/exhaustive-deps
   const pickLookup = (field, list) => (value) => onPatch(l.id, { [field]: nameIn(list, value), ids: { [field]: value } });
+  const divisions = useDivisions();
+  const divisionOpts = divisions.options.map((x) => ({ value: String(x.id), label: x.name || x.code }));
+  const pickDivision = (value) => { const hit = divisions.options.find((x) => String(x.id) === String(value)); onPatch(l.id, { division: hit ? (hit.name || hit.code || '') : '', ids: { division: String(value) } }); };
   const failed = state.status === 'error';
   const noItem = !!tried && !(l.productId || String(l.sku || '').trim() || String(l.description || '').trim());
   const noQty = !!tried && !(Number(l.quantity) > 0);
@@ -231,6 +235,8 @@ export function useLineFields(l, onEdit, onPatch, tried) {
       : <SkuPicker skus={[]} label="Model" primary={(s) => s.model} value={String(l.model || '').trim()} selectedId={ids.sku || l.productId} disabled={failed}
         placeholder="Product list unavailable" search={searchSkus} onPick={pickFound} onClear={clearSku} />,
     uom: <PopSelect label="UoM" value={idIn(d.units, ids.uom || l.uom)} valueLabel={l.uom} options={asOpts(d.units)} loading={loading} disabled={failed} onChange={pickLookup('uom', d.units)} placeholder="Select uom" minWidth={160} />,
+    // Division per line (Costing_Lineitem.Division); a new line starts with the header Division
+    division: <PopSelect label="Division" value={String(ids.division || (divisionOpts.find((o) => o.label === l.division) || {}).value || '')} valueLabel={l.division} options={divisionOpts} onChange={pickDivision} placeholder="Select division" minWidth={180} />,
     description: l.descFromProduct
       ? <div className="cell-readonly desc" title="From the Product master">{l.description}</div>
       : <Txt line={l} field="description" onEdit={onEdit} invalid={noItem} multiline placeholder={l.productId ? 'No description on this product — add one' : 'Item description'} />,

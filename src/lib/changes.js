@@ -9,7 +9,7 @@ export const sameScope = (a, b) => {
    - "create": an existing value was changed/cleared, an existing line was deleted, or lines were added next to existing ones
               → saved as the next version (previous versions stay untouched)
    - null    : no real change (editing a value back to the original is not a change) → nothing to save */
-export const LINE_FIELDS = ['vendor', 'category', 'type', 'brand', 'model', 'sku', 'description', 'uom', 'extendedWarranty', 'quantity', 'markup', 'unitCost', 'unitPrice'];
+export const LINE_FIELDS = ['vendor', 'category', 'type', 'brand', 'model', 'sku', 'description', 'uom', 'division', 'extendedWarranty', 'quantity', 'markup', 'unitCost', 'unitPrice'];
 const NUMERIC = new Set(['quantity', 'markup', 'unitCost', 'unitPrice', 'extendedWarranty']);
 
 const isEmpty = (f, v) => (NUMERIC.has(f) ? !(Number(v) > 0) : String(v == null ? '' : v).trim() === '');

@@ -20,7 +20,7 @@ const initials = (name) => String(name || '').trim().split(/\s+/).slice(0, 2).ma
 
 /* Cost Analysis header (ops-app-ux DealHeader): logo · title · deal owner · deal · quote version · History · View deal in CRM,
    the quote's country (read-only), then the six views and the display currency. Home / Back / Project keep their Creator navigation. */
-function CaHeader({ context, deal, costing, versionId, onSelectVersion, view, onView, currency, onCurrency, onHistory, hasHistory, onBack, onHome, onProject, onOpenCostAnalysis, switching, caId, versionLoading }) {
+function CaHeader({ context, deal, costing, versionId, onSelectVersion, view, onView, currency, onCurrency, onHistory, hasHistory, onBack, onHome, onProject, onOpenCostAnalysis, switching, caId, versionLoading, divisions, onDivision, divisionBusy }) {
   const currentId = String(caId || costing.currentVersionId || versionId);
   const [cas, setCas] = useState(null);   // null = loading
   // Every cost analysis opened in this session (starting with the one the page was opened with) stays in the list,
@@ -58,8 +58,6 @@ function CaHeader({ context, deal, costing, versionId, onSelectVersion, view, on
               valueLabel={versionLoading ? 'Opening…' : undefined}
               options={costing.versions.map((v) => ({ value: v.id, label: versionNameOf(v) }))} onChange={onSelectVersion} />
           </span>
-          {/* Country: read-only, from the quote (Estimate.Country), else the deal's entity */}
-          <span className="ca-chip ca-country-info" title="Quote country (from the deal)"><span className="ca-ccy-lbl">Country</span><b>{countryLabel}</b></span>
         </div>
         <div className="ca-head-acts">
           {onHome && <button type="button" className="ca-btn" onClick={onHome} title="Home · Projects dashboard"><Icon name="home" size={14} />Home</button>}
@@ -74,13 +72,24 @@ function CaHeader({ context, deal, costing, versionId, onSelectVersion, view, on
         </div>
       </div>
       <div className="ca-head-row2">
-        <span aria-hidden="true" />
+        {/* Division: the quote's Division (Estimate.Division, first from the CRM deal); a change is saved on the quote at once */}
+        {divisions && divisions.options.length > 0 ? (
+          <span className="ca-chip ca-division-pick" title="Quote division (from the deal). New line items start with it.">
+            <span className="ca-ccy-lbl">Division</span>
+            <PopSelect label="Division" className="ca-ver-trigger" minWidth={200} disabled={!!divisionBusy || !onDivision}
+              value={String(divisions.defaultId || '')} valueLabel={divisionBusy ? 'Saving…' : undefined} placeholder="Select division"
+              options={divisions.options.map((d) => ({ value: String(d.id), label: d.name || d.code }))}
+              onChange={(id) => String(id) !== String(divisions.defaultId || '') && onDivision && onDivision(String(id))} />
+          </span>
+        ) : <span aria-hidden="true" />}
         <div className="ca-tabs" role="tablist" aria-label="Cost analysis views">
           {TABS.map((t) => (
             <button key={t.key} type="button" role="tab" aria-selected={view === t.key} className={'ca-tab' + (view === t.key ? ' on' : '')} onClick={() => onView(t.key)}>{t.label}</button>
           ))}
         </div>
         <div className="ca-ccy-wrap">
+          {/* Country: read-only, from the quote (Estimate.Country), else the deal's entity */}
+          <span className="ca-country-info" title="Quote country (from the deal)"><span className="ca-ccy-lbl">Country</span><b>{countryLabel}</b></span>
           <div className="ca-ccy" role="group" aria-label="Display currency" title={fxTitle}>
             {currenciesFor(money.base).map((c) => (
               <button key={c.code} type="button" aria-pressed={currency === c.code} title={c.name} className={currency === c.code ? 'on' : ''} onClick={() => onCurrency(c.code)}>{c.label}</button>

@@ -239,6 +239,12 @@ map Widget.get_cost_analysis(string quo_data)
 				{
 					dealRef = estimate.Quote_No;
 				}
+				// Header Division: Estimate.Division (filled from the CRM deal below when empty)
+				quoteDivisionId = "";
+				if(estimate.Division != null)
+				{
+					quoteDivisionId = estimate.Division.toString();
+				}
 				crmDealId = "";
 				if(estimate.Deals_New != null)
 				{
@@ -285,6 +291,34 @@ map Widget.get_cost_analysis(string quo_data)
 									estimate.Deal_Stage=crmDeal.get("Stage");
 								}
 							}
+							// Division: when the quote has none, take the CRM deal's Division (matched to the Reporting_Tags Division options) and save it on the quote
+							if(estimate.Division == null)
+							{
+								crmDivisionText = "";
+								for each  crmDivisionField in {"Division","Divisions","Business_Division"}
+								{
+									if(crmDivisionText == "")
+									{
+										crmDivisionText = ifnull(crmDeal.get(crmDivisionField),"").toString().trim();
+									}
+								}
+								if(crmDivisionText != "")
+								{
+									for each  dealDivisionTag in Reporting_Tags[Type_field == "Tag Option" && Parent_Tag_Name == "Division" && Status == "Active"]
+									{
+										if(quoteDivisionId == "")
+										{
+											tagNameText = ifnull(dealDivisionTag.Tag_Name,"").trim();
+											tagCodeText = ifnull(dealDivisionTag.Tag_Code,"").trim();
+											if(tagNameText.equalsIgnoreCase(crmDivisionText) || tagCodeText.equalsIgnoreCase(crmDivisionText))
+											{
+												quoteDivisionId = dealDivisionTag.ID.toString();
+												estimate.Division=dealDivisionTag.ID;
+											}
+										}
+									}
+								}
+							}
 						}
 					}
 					catch (crmError)
@@ -292,6 +326,13 @@ map Widget.get_cost_analysis(string quo_data)
 						info "CRM read failed: " + crmError;
 					}
 				}
+				divisionOptions = List();
+				for each  divisionOpt in Reporting_Tags[Type_field == "Tag Option" && Parent_Tag_Name == "Division" && Status == "Active"] sort by Tag_Name
+				{
+					divisionOptions.add({"id":divisionOpt.ID.toString(),"name":ifnull(divisionOpt.Tag_Name,""),"code":ifnull(divisionOpt.Tag_Code,"")});
+				}
+				contextMap.put("divisions",divisionOptions);
+				contextMap.put("divisionId",quoteDivisionId);
 				categoryList = List();
 				categoryOrder = List();
 				for each  categoryRec in Category[ID != 0] sort by Added_Time asc

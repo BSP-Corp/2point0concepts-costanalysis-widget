@@ -2298,6 +2298,24 @@ html,body{background:#f6f7fa}
 .lg-mini tr.lg-sum td{background:#f6f7fa;font-weight:700}
 .lg-zbox{display:inline-block;border:1px solid #d9dfeb;border-radius:6px;padding:3px 8px;white-space:nowrap}
 .lg-unitc{display:inline-flex;align-items:center;gap:4px}.lg-unitc small{color:var(--ca-muted);width:34px;text-align:left}
-/* Header country: read-only info chip */
-.app.ca .ca-head .ca-chip.ca-country-info,.app.ca .ca-head .ca-chip.ca-country-info:hover{background:#f3f4f6;border-color:#e5e7eb;gap:6px;margin-left:0;padding:1px 8px;cursor:default}
-.ca-country-info b{font-weight:600;color:#1f2937;font-size:12px}
+/* Header row 2: country as plain text (white background, black text); division dropdown before the currency */
+.app.ca .ca-head .ca-country-info{justify-self:start;display:inline-flex;align-items:center;gap:6px;background:#fff;color:#111827;font-size:12px}
+.ca-country-info b{font-weight:700;color:#111827;font-size:12px}
+.app.ca .ca-head .ca-chip.ca-division-pick{margin-left:0;gap:6px;padding:1px 8px;max-width:260px}
+.app.ca .ca-head .ca-chip.ca-division-pick .ca-ver-trigger{max-width:180px}
+/* Buttons: light by default (Work Packages "+ Add line", Scope "+ Add"); inside Logistics they sit on the blue bars,
+   so text stays white on hover. Light / primary variants keep readable colours on hover. */
+.app.ca .lg-btn{background:#fff;color:var(--ca-ink);border:1px solid var(--ca-line)}
+.app.ca .lg-btn:hover:not(:disabled){background:#fff;color:var(--ca-acc);border-color:#a5b4fc}
+.app.ca .lg-wrap .lg-btn{margin-left:0;height:24px;padding:0 10px;border:1px solid rgba(255,255,255,.55);border-radius:7px;background:rgba(255,255,255,.08);color:#fff;font-size:11px}
+.app.ca .lg-wrap .lg-btn:hover:not(:disabled){background:rgba(255,255,255,.24);border-color:#fff;color:#fff}
+.app.ca .lg-wrap .lg-btn.is-light{border-color:var(--ca-line);background:#fff;color:var(--ca-acc)}
+.app.ca .lg-wrap .lg-btn.is-light:hover:not(:disabled){background:var(--ca-pale);border-color:var(--ca-acc);color:var(--ca-acc)}
+.app.ca .lg-wrap .lg-btn.is-primary{border:0;background:var(--ca-grad);color:#fff;font-weight:700}
+.app.ca .lg-wrap .lg-btn.is-primary:hover:not(:disabled){filter:brightness(1.1);color:#fff}
+.app.ca .lg-wrap .lg-btn.sm{height:22px;padding:0 9px}
+.app.ca .lg-wrap .lg-seg button:hover:not(.is-on):not(:disabled){background:rgba(255,255,255,.22);color:#fff}
+.app.ca .lg-wrap .lg-seg button.is-on:hover{background:#fff;color:var(--ca-acc)}
+.app.ca .lg-wrap .lg-quote:hover:not(:disabled),.app.ca .lg-wrap .lg-dash:hover{background:var(--ca-pale);border-color:var(--ca-acc);color:var(--ca-acc)}
+.app.ca .lg-wrap .lg-quote.is-ok:hover:not(:disabled){background:#dcf5e5;color:#15803d}
+.app.ca .ca-head .ca-head-row2 > .ca-chip.ca-division-pick{justify-self:start;width:max-content}

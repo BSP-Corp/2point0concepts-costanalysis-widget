@@ -23,9 +23,7 @@ const COLS = [
   { key: 'sku', label: 'SKU #', w: 130, pick: true, show: (l) => l.sku || l.skuName },
   { key: 'description', label: 'Item Description', w: 300, show: (l) => l.description },
   { key: 'uom', label: 'Unit of Measurement', w: 150, pick: true, show: (l) => l.uom },
-  // Item documents from the hardware list (read-only; a click downloads the file)
-  { key: 'spec', label: 'Spec Sheet', w: 150, ro: true, doc: 'specSheet', field: 'Spec_Sheet' },
-  { key: 'cert', label: 'Certifications', w: 150, ro: true, doc: 'certifications', field: 'Certifications' },
+  { key: 'division', label: 'Division', w: 140, pick: true, show: (l) => l.division },
   { key: 'qty', label: 'Qty', w: 80, n: true, edit: true },
   { key: 'markup', label: 'Mark Up', w: 76, n: true, edit: true, show: (l) => pct(l.markup) },
   { key: 'unitCost', label: 'Unit Cost', w: 104, n: true, money: (l) => l.unitCost },
@@ -35,7 +33,10 @@ const COLS = [
   { key: 'total', label: 'Total Price', w: 110, n: true, strong: true, money: (l, m) => m.totalPrice, sum: 'price' },
   { key: 'totalProfit', label: 'Total Profit', w: 104, n: true, ro: true, money: (l, m) => m.totalProfit, sum: 'profit' },
   { key: 'margin', label: '% Margin', w: 84, n: true, ro: true, sum: 'margin' },
-  { key: 'ext', label: 'Ext. Warranty', w: 104, n: true, show: (l) => yearsText(Math.max(0, Math.round(Number(l.extendedWarranty) || 0)), '0 Years') }
+  { key: 'ext', label: 'Ext. Warranty', w: 104, n: true, show: (l) => yearsText(Math.max(0, Math.round(Number(l.extendedWarranty) || 0)), '0 Years') },
+  // Item documents from the hardware list (read-only; a click downloads the file)
+  { key: 'spec', label: 'Spec Sheet', w: 150, ro: true, doc: 'specSheet', field: 'Spec_Sheet' },
+  { key: 'cert', label: 'Certifications', w: 150, ro: true, doc: 'certifications', field: 'Certifications' }
 ];
 const TOTAL_COLS = COLS.length;   // toggleable columns (WP and Edit always show)
 // Every column is shown each time the widget opens; hiding is for this visit only (not saved in the browser),

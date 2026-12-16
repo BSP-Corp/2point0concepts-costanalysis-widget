@@ -34,6 +34,7 @@ import HistoryDrawer from './components/version/HistoryDrawer.jsx';
 import { buildHistoryItems } from './lib/history.js';
 import { buildBoqCsv } from './lib/boqCsv.js';
 import { isDeclinedStatus, isApprovedStatus } from './lib/quoteStatus.js';
+import { DivisionProvider } from './lib/divisions.js';
 
 // Stable empty values: a fresh [] / {} per render would look like a change and re-run effects.
 const NONE = [];
@@ -225,6 +226,17 @@ export default function App({ Layout }) {
   }, [needWps, versionId, reloadKey]);
 
   const money = useMemo(() => makeMoney(bundle ? bundle.context.currency : 'AED', displayCode), [bundle, displayCode]);
+  // Quote Division (header dropdown; Estimate.Division, first from the CRM deal). divisionPick = the value just saved here.
+  const [divisionPick, setDivisionPick] = useState(null);
+  const divisions = useMemo(() => {
+    const options = (bundle && Array.isArray(bundle.context.divisions)) ? bundle.context.divisions : [];
+    const id = String(divisionPick != null ? divisionPick : ((bundle && bundle.context.divisionId) || ''));
+    const hit = options.find((d) => String(d.id) === id);
+    return { options, defaultId: hit ? id : '', defaultName: hit ? (hit.name || hit.code || '') : '' };
+  }, [bundle, divisionPick]);
+  useEffect(() => { setDivisionPick(null); }, [bundle && bundle.deal && bundle.deal.crmDealId]);   // another deal opened
+  const divisionRef = useRef(divisions);
+  divisionRef.current = divisions;
   // UAE quotes show AED / USD, KSA quotes SAR / USD: a display currency outside that pair falls back to the base currency.
   useEffect(() => { if (bundle && displayCode && displayCode !== 'USD' && displayCode !== bundle.context.currency) setDisplayCode(bundle.context.currency); }, [bundle, displayCode]);
 
@@ -336,8 +348,9 @@ export default function App({ Layout }) {
     if (lockedRef.current) return;
     seq.current += 1;
     const line = {
-      id: 'new-' + Date.now() + '-' + seq.current, isNew: true, workPackageId, ids: {},
+      id: 'new-' + Date.now() + '-' + seq.current, isNew: true, workPackageId, ids: divisionRef.current.defaultId ? { division: divisionRef.current.defaultId } : {},
       category: '', type: '', vendor: '', brand: '', model: '', sku: '', productId: '', description: '', uom: '', warranty: '', extendedWarranty: '',
+      division: divisionRef.current.defaultName,   // new lines start with the header Division
       quantity: 1, unitCost: 0, markup: 20, unitPrice: 0
     };
     setDrafts((d) => ({ ...d, [versionId]: [...(d[versionId] || []), line] }));
@@ -469,6 +482,15 @@ export default function App({ Layout }) {
       .then(() => { setCountryBusy(false); succeed('Country updated'); })
       .catch((e) => { setCountryBusy(false); setToast({ tone: 'error', text: String((e && e.message) || 'Could not change the country. Please try again.') }); });
   }, [changes.count, versionId, succeed]);
+
+  // Header Division: saved at once on every version of this deal (Estimate.Division); lines keep their own Division.
+  const [divisionBusy, setDivisionBusy] = useState(false);
+  const changeDivision = useCallback((divisionId) => {
+    setDivisionBusy(true);
+    saveVersion({ estimate: { action: 'division', estimate_id: String(versionId), division_id: String(divisionId) } })
+      .then(() => { setDivisionBusy(false); setDivisionPick(String(divisionId)); setToast({ tone: 'success', text: 'Division updated' }); setTimeout(() => setToast((t) => (t && t.tone === 'success' ? null : t)), 3000); })
+      .catch((e) => { setDivisionBusy(false); setToast({ tone: 'error', text: String((e && e.message) || 'Could not change the division. Please try again.') }); });
+  }, [versionId]);
 
   const stageSaved = useCallback((stage) => {
     setRaw((r) => ({ ...r, deal: { ...r.deal, stage } }));
@@ -737,16 +759,18 @@ export default function App({ Layout }) {
       hasHistory: costing.versions.some((v) => String(v.history || '').trim() !== ''),
       downloadQuote, changeQuoteStatus, statusBusy, generateQuote, downloadBoq, downloadTechnical
     };
-    return <MoneyProvider value={money}><Layout m={m} />{overlays}</MoneyProvider>;
+    return <MoneyProvider value={money}><DivisionProvider value={divisions}><Layout m={m} />{overlays}</DivisionProvider></MoneyProvider>;
   }
   return (
     <MoneyProvider value={money}>
+     <DivisionProvider value={divisions}>
       <div className="app ca">
         <CaHeader context={context} deal={deal} costing={costing} versionId={versionId} onSelectVersion={selectVersion} versionLoading={versionLoading} caId={caId.current} view={view} onView={changeView}
           currency={money.code} onCurrency={setDisplayCode} onHistory={() => setHistoryOpen(true)} hasHistory={costing.versions.some((v) => String(v.history || '').trim() !== '')}
           onBack={fromProject ? () => backToProject(fromProject) : undefined} onHome={goHome}
           onProject={dealProjectId && dealProjectId !== String(fromProject) ? () => backToProject(dealProjectId) : undefined}
-          onOpenCostAnalysis={openCostAnalysis} switching={switching} onCountry={changeCountry} countryBusy={countryBusy} />
+          onOpenCostAnalysis={openCostAnalysis} switching={switching} onCountry={changeCountry} countryBusy={countryBusy}
+          divisions={divisions} onDivision={versionApproved ? undefined : changeDivision} divisionBusy={divisionBusy} />
         <main className="ca-shell">
           <StageProgress stage={deal.stage} onEdit={openStage} />
 
@@ -806,6 +830,7 @@ export default function App({ Layout }) {
         />
         {overlays}
       </div>
+     </DivisionProvider>
     </MoneyProvider>
   );
 }

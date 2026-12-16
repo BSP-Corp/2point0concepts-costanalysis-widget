@@ -22,6 +22,7 @@ function costingLine(l, wpName, base, baseId, edited) {
     Model: l.model || '',
     Item_Description: l.description || '',
     Unit_of_Measurement: ref(ids.uom, l.uom),
+    Division: ref(ids.division, l.division),
     Quantity: Number(l.quantity) || 0,
     Mark_Up: r2(l.markup),
     Currency: ref(ids.currency || baseId, base),
