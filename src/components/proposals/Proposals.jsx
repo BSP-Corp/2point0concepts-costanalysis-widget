@@ -28,7 +28,7 @@ function Dl({ label, title, run, disabled }) {
 /* Proposals (ops-app-ux DealHeader): one row per quote version — Version · Downloads · Date · Expiry · Total · Status.
    The selected version is highlighted; its status list is the Creator Quotation statuses (Approve / Decline ask first).
    A version without a saved quote offers Generate Quote (BOQ, Milestones and Scope must be ready; deal owner only). */
-function Proposals({ costing, deal, context, summary, selectedVersionId, onSelectVersion, onDownloadQuote, onChangeQuoteStatus, statusBusy, onGenerateQuote, onDownloadBoq, onDownloadTechnical, onOpenProject, locked }) {
+function Proposals({ costing, deal, context, summary, selectedVersionId, onSelectVersion, onDownloadQuote, onChangeQuoteStatus, statusBusy, onGenerateQuote, onDownloadBoq, onDownloadTechnical, onOpenProject, locked, selectedLineCount }) {
   const money = useMoney();
   const r = costing.readiness;
   const quotes = [...costing.quotes].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -48,8 +48,13 @@ function Proposals({ costing, deal, context, summary, selectedVersionId, onSelec
       .catch((err) => { console.error('[cost-analysis] generate quote failed', err); setGenError(GENERIC_ERROR); })
       .finally(() => setGenerating(false));
   };
+  // Quote Submitted / Accepted need line items on the version: the selected version counts its saved lines,
+  // another version is judged by its total (0 = nothing quoted). Creator refuses it too (code NO_LINES).
+  const needsLines = (st) => isApprovedStatus(st) || /submit/i.test(String(st || ''));
+  const hasNoLines = (q) => (q.versionId === selectedVersionId && selectedLineCount != null ? selectedLineCount === 0 : !(Number(q.total) > 0));
   const pick = (q, st) => {
     if (!st || st === q.status) return;
+    if (needsLines(st) && hasNoLines(q)) return;
     if (approvedQuote && approvedQuote.id !== q.id) return;   // another version is accepted: its siblings are locked
     const name = vById.get(q.versionId) ? versionNameOf(vById.get(q.versionId)) : 'V' + q.version;
     if (isFinalStatus(st)) setConfirm({ quote: q, action: isApprovedStatus(st) ? 'approve' : 'decline', status: st, name });
@@ -105,7 +110,7 @@ function Proposals({ costing, deal, context, summary, selectedVersionId, onSelec
                         disabled={locked || otherApproved || !!statusBusy || !statuses.length} onChange={(ev) => pick(q, ev.target.value)}
                         title={otherApproved ? 'Another version of this deal is accepted: the status of this version cannot be changed' : undefined}>
                         {!q.status && <option value="">No status</option>}
-                        {statuses.map((st) => <option key={st} value={st} disabled={otherApproved && isFinalStatus(st)}>{st}</option>)}
+                        {statuses.map((st) => { const noLines = needsLines(st) && hasNoLines(q); return <option key={st} value={st} disabled={(otherApproved && isFinalStatus(st)) || noLines}>{st}{noLines ? ' (add line items first)' : ''}</option>; })}
                       </select>
                     </span>
                   </td>

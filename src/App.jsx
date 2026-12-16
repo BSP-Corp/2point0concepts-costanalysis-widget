@@ -602,9 +602,9 @@ export default function App({ Layout }) {
   const changeQuoteStatus = useCallback((quote, status, customerPo) => {
     if (statusBusy || saving) return;
     setStatusBusy(quote.versionId);
-    // Approve / Accept needs saved line items on that version (Creator checks it too: code NO_LINES)
+    // Quote Submitted / Approve / Accept need saved line items on that version (Creator checks it too: code NO_LINES)
     const vid = String(quote.versionId);
-    const savedLines = !isApprovedStatus(status) ? Promise.resolve(1)
+    const savedLines = !isApprovedStatus(status) && !/submit/i.test(String(status || '')) ? Promise.resolve(1)
       : vid === String(versionId) && wps ? Promise.resolve((wps.lines || []).length)
         : getWorkPackages(vid).then((w) => ((w && w.lines) || []).length, () => 1);   // unreadable → let Creator decide
     savedLines.then((n) => {
@@ -624,7 +624,7 @@ export default function App({ Layout }) {
         console.error('[cost-analysis] quote status update failed', { quote: quote.quoteNumber, status, code: err && err.code, response: err && err.response, error: err });
         setStatusBusy('');
         const code = err && err.code;
-        setToast({ tone: 'error', text: code === 'ALREADY_APPROVED' ? VERSION_MSG.alreadyApproved : code === 'LOCKED' ? VERSION_MSG.locked : code === 'BOOKS_FAILED' ? VERSION_MSG.booksFailed : code === 'PO_REQUIRED' ? 'Enter the Customer PO Number to approve this version.' : code === 'NO_LINES' ? 'This version has no line items. Add and save line items before accepting it.' : VERSION_MSG.failed });
+        setToast({ tone: 'error', text: code === 'ALREADY_APPROVED' ? VERSION_MSG.alreadyApproved : code === 'LOCKED' ? VERSION_MSG.locked : code === 'BOOKS_FAILED' ? VERSION_MSG.booksFailed : code === 'PO_REQUIRED' ? 'Enter the Customer PO Number to approve this version.' : code === 'NO_LINES' ? 'This version has no line items. Add and save line items before submitting or accepting it.' : VERSION_MSG.failed });
         setTimeout(() => setToast((t) => (t && t.tone === 'error' ? null : t)), 3000);
       });
   }, [statusBusy, saving, succeed, ensureBoq, versionId, wps]);
@@ -793,7 +793,7 @@ export default function App({ Layout }) {
               costing={proposalsCosting} deal={deal} context={context} summary={summary}
               selectedVersionId={versionId} onSelectVersion={selectVersion}
               onDownloadQuote={downloadQuote} onChangeQuoteStatus={changeQuoteStatus} statusBusy={statusBusy} onGenerateQuote={generateQuote} onDownloadBoq={downloadBoq} onDownloadTechnical={downloadTechnical}
-              onOpenProject={backToProject} locked={versionApproved}
+              onOpenProject={backToProject} locked={versionApproved} selectedLineCount={wps ? (wps.lines || []).length : null}
             />
           </div>
 
