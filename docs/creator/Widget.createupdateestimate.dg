@@ -88,6 +88,13 @@
 			{
 				isLocked = true;
 			}
+			// Approve / accept: the Customer PO No is required (sent to the Books sales order and the project)
+			poText = ifnull(estimateData.get("customer_po_no"),"").toString().trim();
+			isApproveRequest = false;
+			if(newLower.contains("approv") || newLower.contains("accept"))
+			{
+				isApproveRequest = true;
+			}
 			isDecision = false;
 			if(newLower.contains("approv") || newLower.contains("accept") || newLower.contains("declin") || newLower.contains("reject"))
 			{
@@ -105,6 +112,10 @@
 			{
 				result = {"status":"error","code":"ALREADY_APPROVED","message":"Another version of this deal is already approved"};
 			}
+			else if(isApproveRequest && poText == "")
+			{
+				result = {"status":"error","code":"PO_REQUIRED","message":"Enter the Customer PO Number to approve this version"};
+			}
 			else
 			{
 				statusUser = zoho.loginuser;
@@ -114,6 +125,10 @@
 					statusUser = ifnull(statusUserRec.Name,statusUser);
 				}
 				previousStatusId = statusEstimate.Status;
+				if(poText != "")
+				{
+					statusEstimate.Customer_PO_No=poText;
+				}
 				statusEstimate.Status=newStatus.ID;
 				booksError = "";
 				try
@@ -187,6 +202,10 @@
 						if(acceptedProject.count() > 0)
 						{
 							result.put("project_id",acceptedProject.ID.toString());
+							if(poText != "" && ifnull(acceptedProject.Client_PO_No,"").trim() == "")
+							{
+								acceptedProject.Client_PO_No=poText;
+							}
 						}
 					}
 				}

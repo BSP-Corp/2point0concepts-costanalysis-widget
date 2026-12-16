@@ -91,7 +91,7 @@ function VersionHistory({ costing, selectedVersionId, onSelectVersion, onDownloa
         <DecisionModal action={confirm.action} versionName={confirm.name} quoteNumber={confirm.quote.quoteNumber}
           total={money.code + ' ' + money.fmt(confirm.quote.total)} status={confirm.status}
           onClose={() => setConfirm(null)}
-          onConfirm={() => { const c = confirm; setConfirm(null); onChangeQuoteStatus(c.quote, c.status); }} />
+          onConfirm={(po) => { const c = confirm; setConfirm(null); onChangeQuoteStatus(c.quote, c.status, po); }} />
       )}
     </div>
   );

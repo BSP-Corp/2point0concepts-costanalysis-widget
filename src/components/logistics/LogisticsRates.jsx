@@ -17,16 +17,18 @@ function normalise(r) {
   };
 }
 
-// Number input that shows "–" for 0 and saves on blur.
+// Number input that shows "–" for 0 and saves on blur; read-only: plain dark text, no input box.
 function N({ value, onSave, disabled, wide }) {
   const [v, setV] = useState(value ? String(value) : '');
   useEffect(() => { setV(value ? String(value) : ''); }, [value]);
+  if (disabled) return <span className="lg-val n">{value ? Number(value).toLocaleString('en-US') : '–'}</span>;
   return <input className={'lg-in lg-num' + (wide ? ' lg-w' : '')} inputMode="decimal" value={v} placeholder="–" disabled={disabled}
     onChange={(e) => setV(e.target.value)} onBlur={() => { if (num(v) !== num(value)) onSave(num(v)); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
 }
 function T({ value, onSave, disabled, placeholder }) {
   const [v, setV] = useState(value || '');
   useEffect(() => { setV(value || ''); }, [value]);
+  if (disabled) return <span className="lg-val">{value || '–'}</span>;
   return <input className="lg-in" value={v} placeholder={placeholder} disabled={disabled} onChange={(e) => setV(e.target.value)}
     onBlur={() => { if (v !== (value || '')) onSave(v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
 }
@@ -76,7 +78,7 @@ function LogisticsRates({ data, estimateId, readOnly, onSaved, onError, onPatch 
           <table className="lg-table lg-mini"><thead><tr><th>Fee</th><th className="n">Air</th><th className="n">Sea</th><th className="n">Free zone</th><th /></tr></thead>
             <tbody>
               {rates.fees.map((f, i) => (
-                <tr key={i}><td><T value={f.fee} disabled={ro} onSave={(v) => set('fees', i, 'fee', v)} /></td>
+                <tr key={i}><td>{!ro && (!f.fee || f.fee === 'New fee') ? <T value={f.fee === 'New fee' ? '' : f.fee} placeholder="Fee name" onSave={(v) => set('fees', i, 'fee', v)} /> : <b>{f.fee}</b>}</td>
                   <td className="n"><N value={f.air} disabled={ro} onSave={(v) => set('fees', i, 'air', v)} /></td>
                   <td className="n"><N value={f.sea} disabled={ro} onSave={(v) => set('fees', i, 'sea', v)} /></td>
                   <td className="n"><N value={f.fz} disabled={ro} onSave={(v) => set('fees', i, 'fz', v)} /></td>

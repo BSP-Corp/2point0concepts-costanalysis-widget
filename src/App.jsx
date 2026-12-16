@@ -599,10 +599,10 @@ export default function App({ Layout }) {
   const createDuplicate = useCallback(({ expiry_date: expiryDate, ...fields }) => runSave('duplicate', fields, { expiryDate }), [runSave]);
 
   // ---- Quote status (Version history dropdown) → Widget.createupdateestimate, action "status" ----
-  const changeQuoteStatus = useCallback((quote, status) => {
+  const changeQuoteStatus = useCallback((quote, status, customerPo) => {
     if (statusBusy || saving) return;
     setStatusBusy(quote.versionId);
-    saveVersion({ estimate: { action: 'status', estimate_id: String(quote.versionId), status, version_hint: quote.quoteNumber } })
+    saveVersion({ estimate: { action: 'status', estimate_id: String(quote.versionId), status, version_hint: quote.quoteNumber, ...(customerPo ? { customer_po_no: String(customerPo) } : {}) } })
       .then((r) => {
         ensureBoq(String(quote.versionId), r);   // accepted / declined versions change the BOQ statuses
         // Show the new status everywhere at once (version list + dropdown); the refresh below re-reads it from Creator.
@@ -615,7 +615,7 @@ export default function App({ Layout }) {
         console.error('[cost-analysis] quote status update failed', { quote: quote.quoteNumber, status, code: err && err.code, response: err && err.response, error: err });
         setStatusBusy('');
         const code = err && err.code;
-        setToast({ tone: 'error', text: code === 'ALREADY_APPROVED' ? VERSION_MSG.alreadyApproved : code === 'LOCKED' ? VERSION_MSG.locked : code === 'BOOKS_FAILED' ? VERSION_MSG.booksFailed : VERSION_MSG.failed });
+        setToast({ tone: 'error', text: code === 'ALREADY_APPROVED' ? VERSION_MSG.alreadyApproved : code === 'LOCKED' ? VERSION_MSG.locked : code === 'BOOKS_FAILED' ? VERSION_MSG.booksFailed : code === 'PO_REQUIRED' ? 'Enter the Customer PO Number to approve this version.' : VERSION_MSG.failed });
         setTimeout(() => setToast((t) => (t && t.tone === 'error' ? null : t)), 3000);
       });
   }, [statusBusy, saving, succeed, ensureBoq]);

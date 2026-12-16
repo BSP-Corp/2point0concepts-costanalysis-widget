@@ -2319,3 +2319,13 @@ html,body{background:#f6f7fa}
 .app.ca .lg-wrap .lg-quote:hover:not(:disabled),.app.ca .lg-wrap .lg-dash:hover{background:var(--ca-pale);border-color:var(--ca-acc);color:var(--ca-acc)}
 .app.ca .lg-wrap .lg-quote.is-ok:hover:not(:disabled){background:#dcf5e5;color:#15803d}
 .app.ca .ca-head .ca-head-row2 > .ca-chip.ca-division-pick{justify-self:start;width:max-content}
+/* Approve: Customer PO Number (required) */
+.decision-po{display:grid;gap:4px;margin-top:12px;font-size:12px}
+.decision-po span{font-weight:700;color:var(--ca-ink,#1f2937)}
+.decision-po .req{color:#be123c;font-style:normal}
+.decision-po input{height:30px;font-size:13px}
+.decision-po small{color:var(--ca-muted,#6b7280);font-size:11px}
+/* Rates & fees: read-only values as plain dark text (no input boxes) */
+.app.ca .lg-rates .lg-val{display:inline-block;min-height:20px;line-height:20px;color:#111827;font-weight:600;font-size:11px}
+.app.ca .lg-rates .lg-val.n{text-align:right;min-width:48px}
+.app.ca .lg-rates td b{color:#111827}
