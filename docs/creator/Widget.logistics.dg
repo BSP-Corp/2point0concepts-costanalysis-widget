@@ -252,14 +252,14 @@ map Widget.logistics(string quo_data)
 				wh_label = ifnull(wh.Warehouse_Name,"").toString();
 				if(ifnull(wh.City,"") != "")
 				{
-					wh_label = wh_label + " · " + wh.City;
+					wh_label = wh_label + " - " + wh.City;
 				}
 				warehouses.add(wh_label);
 			}
 			site_label = "Site";
 			if(ifnull(est.Project_Reference,"") != "")
 			{
-				site_label = "Site · " + est.Project_Reference;
+				site_label = "Site - " + est.Project_Reference;
 			}
 			response = {"status":"success","deal":deal,"master":master,"shipments":shipments,"customs":customs,"transport":transport,"fees":fees,"documents":documents,"forwarders":forwarders,"warehouses":warehouses,"site":site_label};
 		}
@@ -399,40 +399,62 @@ map Widget.logistics(string quo_data)
 				{
 					return {"status":"error","code":"NOT_FOUND","message":"No Developer Parameters record"};
 				}
-				fr_m = Collection();
+				// Replace the grid rows: delete the old rows, then add the new ones (same pattern as Widget.terms)
+				dpo_old = List();
+				for each  dpo_x in dp_rec.Freight_Rates
+				{
+					dpo_old.add(dpo_x);
+				}
+				for each  dpo_x in dpo_old
+				{
+					dp_rec.Freight_Rates.delete(dpo_x);
+				}
 				for each  r1 in rates.get("freight").toString().toJSONList()
 				{
 					m1 = r1.toMap();
-					fr_m_row = Developer_Parameters.Freight_Rates();
-					fr_m_row.Mode=m1.get("mode");
-					fr_m_row.Rate_Per_Kg=ifnull(m1.get("rate"),0).toString().toDecimal();
-					fr_m.insert(fr_m_row);
+					fr_row_m = Developer_Parameters.Freight_Rates();
+					fr_row_m.Mode=ifnull(m1.get("mode"),"").toString();
+					fr_row_m.Rate_Per_Kg=ifnull(m1.get("rate"),0).toString().toDecimal();
+					dp_rec.Freight_Rates.insert(fr_row_m);
 				}
-				fee_m = Collection();
+				dpo_old2 = List();
+				for each  dpo_y in dp_rec.Logistics_Fees
+				{
+					dpo_old2.add(dpo_y);
+				}
+				for each  dpo_y in dpo_old2
+				{
+					dp_rec.Logistics_Fees.delete(dpo_y);
+				}
 				for each  r2 in rates.get("fees").toString().toJSONList()
 				{
 					m2 = r2.toMap();
-					fee_m_row = Developer_Parameters.Logistics_Fees();
-					fee_m_row.Fee=m2.get("fee");
-					fee_m_row.Air_Rate=ifnull(m2.get("air"),0).toString().toDecimal();
-					fee_m_row.Sea_Rate=ifnull(m2.get("sea"),0).toString().toDecimal();
-					fee_m_row.Free_Zone_Rate=ifnull(m2.get("fz"),0).toString().toDecimal();
-					fee_m_row.Sort=ifnull(m2.get("sort"),0).toString().toDecimal();
-					fee_m.insert(fee_m_row);
+					fee_row_m = Developer_Parameters.Logistics_Fees();
+					fee_row_m.Fee=ifnull(m2.get("fee"),"").toString();
+					fee_row_m.Air_Rate=ifnull(m2.get("air"),0).toString().toDecimal();
+					fee_row_m.Sea_Rate=ifnull(m2.get("sea"),0).toString().toDecimal();
+					fee_row_m.Free_Zone_Rate=ifnull(m2.get("fz"),0).toString().toDecimal();
+					fee_row_m.Sort=ifnull(m2.get("sort"),0).toString().toDecimal();
+					dp_rec.Logistics_Fees.insert(fee_row_m);
 				}
-				lt_m = Collection();
+				dpo_old3 = List();
+				for each  dpo_z in dp_rec.Local_Transport
+				{
+					dpo_old3.add(dpo_z);
+				}
+				for each  dpo_z in dpo_old3
+				{
+					dp_rec.Local_Transport.delete(dpo_z);
+				}
 				for each  r3 in rates.get("zones").toString().toJSONList()
 				{
 					m3 = r3.toMap();
-					lt_m_row = Developer_Parameters.Local_Transport();
-					lt_m_row.Zone=m3.get("zone");
-					lt_m_row.Cities=ifnull(m3.get("cities"),"");
-					lt_m_row.Rate=ifnull(m3.get("rate"),0).toString().toDecimal();
-					lt_m.insert(lt_m_row);
+					lt_row_m = Developer_Parameters.Local_Transport();
+					lt_row_m.Zone=ifnull(m3.get("zone"),"").toString();
+					lt_row_m.Cities=ifnull(m3.get("cities"),"").toString();
+					lt_row_m.Rate=ifnull(m3.get("rate"),0).toString().toDecimal();
+					dp_rec.Local_Transport.insert(lt_row_m);
 				}
-				dp_rec.Freight_Rates=fr_m;
-				dp_rec.Logistics_Fees=fee_m;
-				dp_rec.Local_Transport=lt_m;
 				// Other settings: update the value of each row in place (keeps its units)
 				other_m = rates.get("other").toString().toJSONList();
 				for each  os_m in dp_rec.Other_Settings
@@ -455,40 +477,62 @@ map Widget.logistics(string quo_data)
 					thisapp.Logistics.Create_Logistics_Record(est_id);
 				}
 				lg = Logistics[Cost_Analysis == est_id];
-				fr_d = Collection();
+				// Replace the grid rows: delete the old rows, then add the new ones (same pattern as Widget.terms)
+				lgo_old = List();
+				for each  lgo_x in lg.Freight_Rates
+				{
+					lgo_old.add(lgo_x);
+				}
+				for each  lgo_x in lgo_old
+				{
+					lg.Freight_Rates.delete(lgo_x);
+				}
 				for each  r1 in rates.get("freight").toString().toJSONList()
 				{
-					d1 = r1.toMap();
-					fr_d_row = Logistics.Freight_Rates();
-					fr_d_row.Mode=d1.get("mode");
-					fr_d_row.Rate_Per_Kg=ifnull(d1.get("rate"),0).toString().toDecimal();
-					fr_d.insert(fr_d_row);
+					m1 = r1.toMap();
+					fr_row_d = Logistics.Freight_Rates();
+					fr_row_d.Mode=ifnull(m1.get("mode"),"").toString();
+					fr_row_d.Rate_Per_Kg=ifnull(m1.get("rate"),0).toString().toDecimal();
+					lg.Freight_Rates.insert(fr_row_d);
 				}
-				fee_d = Collection();
+				lgo_old2 = List();
+				for each  lgo_y in lg.Logistics_Fees
+				{
+					lgo_old2.add(lgo_y);
+				}
+				for each  lgo_y in lgo_old2
+				{
+					lg.Logistics_Fees.delete(lgo_y);
+				}
 				for each  r2 in rates.get("fees").toString().toJSONList()
 				{
-					d2 = r2.toMap();
-					fee_d_row = Logistics.Logistics_Fees();
-					fee_d_row.Fee=d2.get("fee");
-					fee_d_row.Air_Rate=ifnull(d2.get("air"),0).toString().toDecimal();
-					fee_d_row.Sea_Rate=ifnull(d2.get("sea"),0).toString().toDecimal();
-					fee_d_row.Free_Zone_Rate=ifnull(d2.get("fz"),0).toString().toDecimal();
-					fee_d_row.Sort=ifnull(d2.get("sort"),0).toString().toDecimal();
-					fee_d.insert(fee_d_row);
+					m2 = r2.toMap();
+					fee_row_d = Logistics.Logistics_Fees();
+					fee_row_d.Fee=ifnull(m2.get("fee"),"").toString();
+					fee_row_d.Air_Rate=ifnull(m2.get("air"),0).toString().toDecimal();
+					fee_row_d.Sea_Rate=ifnull(m2.get("sea"),0).toString().toDecimal();
+					fee_row_d.Free_Zone_Rate=ifnull(m2.get("fz"),0).toString().toDecimal();
+					fee_row_d.Sort=ifnull(m2.get("sort"),0).toString().toDecimal();
+					lg.Logistics_Fees.insert(fee_row_d);
 				}
-				lt_d = Collection();
+				lgo_old3 = List();
+				for each  lgo_z in lg.Local_Transport
+				{
+					lgo_old3.add(lgo_z);
+				}
+				for each  lgo_z in lgo_old3
+				{
+					lg.Local_Transport.delete(lgo_z);
+				}
 				for each  r3 in rates.get("zones").toString().toJSONList()
 				{
-					d3 = r3.toMap();
-					lt_d_row = Logistics.Local_Transport();
-					lt_d_row.Zone=d3.get("zone");
-					lt_d_row.Cities=ifnull(d3.get("cities"),"");
-					lt_d_row.Rate=ifnull(d3.get("rate"),0).toString().toDecimal();
-					lt_d.insert(lt_d_row);
+					m3 = r3.toMap();
+					lt_row_d = Logistics.Local_Transport();
+					lt_row_d.Zone=ifnull(m3.get("zone"),"").toString();
+					lt_row_d.Cities=ifnull(m3.get("cities"),"").toString();
+					lt_row_d.Rate=ifnull(m3.get("rate"),0).toString().toDecimal();
+					lg.Local_Transport.insert(lt_row_d);
 				}
-				lg.Freight_Rates=fr_d;
-				lg.Logistics_Fees=fee_d;
-				lg.Local_Transport=lt_d;
 				other_d = rates.get("other").toString().toJSONList();
 				for each  os_d in lg.Other_Settings
 				{
