@@ -69,9 +69,10 @@ export function listCostAnalyses() {
       if (better) byDeal.set(d.key, { r, d, q });
     });
     return [...byDeal.values()].map(({ r, d, q }) => {
-      const name = d.name || String(r.Project_Reference || '').trim() || disp(r.Customer_Name) || disp(r.Accounts) || 'Deal';
-      const acc = disp(r.Accounts);
-      return { value: String(r.ID), label: name + ' · ' + q + (acc && acc !== name ? ' · ' + acc : '') };
+      // ref - deal name - version
+      const ref = String(r.Project_Reference || '').trim();
+      const label = [ref, d.name && d.name !== ref ? d.name : '', String(r.Version || '').trim()].filter(Boolean).join(' - ') || q;
+      return { value: String(r.ID), label };
     }).sort((a, b) => a.label.localeCompare(b.label));
   });
 }

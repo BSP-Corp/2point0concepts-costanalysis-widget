@@ -19,8 +19,8 @@ export const TABS = [
 const initials = (name) => String(name || '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 
 /* Cost Analysis header (ops-app-ux DealHeader): logo · title · deal owner · deal · quote version · History · View deal in CRM,
-   then the quote's country, the six views and the display currency. Home / Back / Project keep their Creator navigation. */
-function CaHeader({ context, deal, costing, versionId, onSelectVersion, view, onView, currency, onCurrency, onHistory, hasHistory, onBack, onHome, onProject, onOpenCostAnalysis, switching, caId, versionLoading, onCountry, countryBusy }) {
+   the quote's country (read-only), then the six views and the display currency. Home / Back / Project keep their Creator navigation. */
+function CaHeader({ context, deal, costing, versionId, onSelectVersion, view, onView, currency, onCurrency, onHistory, hasHistory, onBack, onHome, onProject, onOpenCostAnalysis, switching, caId, versionLoading }) {
   const currentId = String(caId || costing.currentVersionId || versionId);
   const [cas, setCas] = useState(null);   // null = loading
   // Every cost analysis opened in this session (starting with the one the page was opened with) stays in the list,
@@ -39,6 +39,8 @@ function CaHeader({ context, deal, costing, versionId, onSelectVersion, view, on
     + (fx && fx.asOf ? ' Rates of ' + date(fx.asOf) + '.' : '') + (fx && fx.stale ? ' Rates are older than 3 days.' : '')
     + (fx && fx.missing && fx.missing.length ? ' No rate for: ' + fx.missing.join(', ') + ' (shown unconverted).' : '');
   const ini = initials(deal.owner);
+  const qc = (context.countries || []).find((c) => String(c.id) === String(context.estimateCountryId || context.countryId || ''));
+  const countryLabel = (qc && (qc.name || qc.code)) || context.entityName || context.entity || '—';
   return (
     <header className="ca-head">
       <div className="ca-head-row">
@@ -47,7 +49,7 @@ function CaHeader({ context, deal, costing, versionId, onSelectVersion, view, on
         <div className="ca-head-meta">
           <span className="ca-owner" title="Deal owner"><span className="ca-avatar" aria-hidden="true">{ini || <Icon name="user" size={14} />}</span>{deal.owner || 'Not assigned'}</span>
           <span className="ca-chip ca-deal" title={'Cost analysis · CRM deal' + (deal.accountName ? ' · ' + deal.accountName : '')}>
-            <PopSelect label="Cost analysis" className="ca-ver-trigger" disabled={switching} minWidth={320} value={currentId} valueLabel={switching ? 'Opening…' : deal.title} loading={cas === null}
+            <PopSelect label="Cost analysis" className="ca-ver-trigger" disabled={switching} minWidth={520} maxWidth={640} value={currentId} valueLabel={switching ? 'Opening…' : deal.title} loading={cas === null}
               options={[...[...seen.current].filter(([id]) => !(cas || []).some((o) => o.value === id)).map(([value, label]) => ({ value, label })), ...(cas || [])]}
               onChange={(id) => id !== currentId && onOpenCostAnalysis && onOpenCostAnalysis(id)} />
           </span>
@@ -56,6 +58,8 @@ function CaHeader({ context, deal, costing, versionId, onSelectVersion, view, on
               valueLabel={versionLoading ? 'Opening…' : undefined}
               options={costing.versions.map((v) => ({ value: v.id, label: versionNameOf(v) }))} onChange={onSelectVersion} />
           </span>
+          {/* Country: read-only, from the quote (Estimate.Country), else the deal's entity */}
+          <span className="ca-chip ca-country-info" title="Quote country (from the deal)"><span className="ca-ccy-lbl">Country</span><b>{countryLabel}</b></span>
         </div>
         <div className="ca-head-acts">
           {onHome && <button type="button" className="ca-btn" onClick={onHome} title="Home · Projects dashboard"><Icon name="home" size={14} />Home</button>}
@@ -77,17 +81,6 @@ function CaHeader({ context, deal, costing, versionId, onSelectVersion, view, on
           ))}
         </div>
         <div className="ca-ccy-wrap">
-          <span className="ca-ccy-lbl">Country:</span>
-          {/* Country: comes from the deal (Estimate.Country); UAE / KSA can be changed here, which also sets the currencies offered */}
-          {onCountry && (context.countries || []).length > 1 ? (
-            <span className="ca-chip ca-country ca-country-pick" title="Quote country (from the deal). Changing it saves it on this quote and sets the currencies: UAE → AED / USD, KSA → SAR / USD.">
-              <PopSelect label="Country" className="ca-ver-trigger" minWidth={200} disabled={!!countryBusy}
-                value={String(context.estimateCountryId || context.countryId || '')} valueLabel={countryBusy ? 'Saving…' : undefined}
-                placeholder={context.entityName || context.entity || 'Country'}
-                options={context.countries.map((c) => ({ value: String(c.id), label: c.name || c.code }))}
-                onChange={(id) => String(id) !== String(context.estimateCountryId || context.countryId || '') && onCountry(String(id))} />
-            </span>
-          ) : <span className="ca-country" title={context.entityName || ''}>{context.entity}</span>}
           <div className="ca-ccy" role="group" aria-label="Display currency" title={fxTitle}>
             {currenciesFor(money.base).map((c) => (
               <button key={c.code} type="button" aria-pressed={currency === c.code} title={c.name} className={currency === c.code ? 'on' : ''} onClick={() => onCurrency(c.code)}>{c.label}</button>

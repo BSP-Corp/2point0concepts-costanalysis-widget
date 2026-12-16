@@ -34,7 +34,7 @@ function LogisticsView({ wps, readOnly, estimateId }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [panel, setPanel] = useState({ docs: false, rates: false });
+  const [panel, setPanel] = useState({ docs: false, rates: true });   // opens with Rates & fees shown
   const [hideLines, setHideLines] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const alive = useRef(true);

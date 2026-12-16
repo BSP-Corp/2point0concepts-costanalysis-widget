@@ -91,7 +91,7 @@ function Proposals({ costing, deal, context, summary, selectedVersionId, onSelec
                   <td><span className="ca-dls">
                     <Dl label="Quote" title={'Download ' + q.quoteNumber + ' as PDF'} run={() => onDownloadQuote(q)} />
                     {onDownloadBoq && <Dl label="BOQ" title={'Download the unpriced BOQ of ' + (v ? versionNameOf(v) : 'V' + q.version)} run={() => onDownloadBoq(q.versionId)} />}
-                    {onDownloadTechnical && <Dl label="Technical" title={'Download the Technical Proposal of ' + (v ? versionNameOf(v) : 'V' + q.version) + ' with each item\'s Spec Sheet and Certifications'} run={() => onDownloadTechnical(q.versionId)} />}
+                    {onDownloadTechnical && <button type="button" className="ca-dl ca-dl-dev" disabled title="Technical Proposal download is still in development"><Icon name="download" size={10} />Technical<span className="ca-dev-tag">In development</span></button>}
                   </span></td>
                   <td className="ca-muted">{dateTime(q.createdAt)}</td>
                   <td className="ca-muted">{q.expiryDate ? date(q.expiryDate) : '—'}</td>

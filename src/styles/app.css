@@ -1846,6 +1846,8 @@ html,body{background:#f6f7fa}
 .ca-dl{height:20px;padding:0 8px;border:1px solid var(--ca-line);border-radius:6px;background:#fff;font-size:10px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;color:var(--ca-ink)}
 .ca-dl.bad{border-color:#f3c6cc;color:#a8323f}
 .ca-dl:disabled{opacity:.5;cursor:not-allowed}
+.ca-dl.ca-dl-dev:disabled{opacity:1;color:var(--ca-mute,#8a90a0);background:#f6f7f9;border-style:dashed}
+.ca-dev-tag{margin-left:2px;padding:0 5px;border-radius:8px;background:#fff4e0;color:#a35a00;font-size:9px;font-weight:600;line-height:14px}
 .ca-status-cell{display:inline-flex;align-items:center;gap:6px;justify-content:flex-end}
 .ca-status{height:20px;padding:0 6px;border-radius:999px;font-size:10px;font-weight:700;cursor:pointer;background:#eef1f5;color:#374151;border:1px solid #dde2ea}
 .ca-status.ok{background:#e8f6ef;color:#23795a;border-color:#bfe6d2} .ca-status.bad{background:#fdecee;color:#a8323f;border-color:#f3c6cc}
@@ -2296,3 +2298,6 @@ html,body{background:#f6f7fa}
 .lg-mini tr.lg-sum td{background:#f6f7fa;font-weight:700}
 .lg-zbox{display:inline-block;border:1px solid #d9dfeb;border-radius:6px;padding:3px 8px;white-space:nowrap}
 .lg-unitc{display:inline-flex;align-items:center;gap:4px}.lg-unitc small{color:var(--ca-muted);width:34px;text-align:left}
+/* Header country: read-only info chip */
+.app.ca .ca-head .ca-chip.ca-country-info,.app.ca .ca-head .ca-chip.ca-country-info:hover{background:#f3f4f6;border-color:#e5e7eb;gap:6px;margin-left:0;padding:1px 8px;cursor:default}
+.ca-country-info b{font-weight:600;color:#1f2937;font-size:12px}

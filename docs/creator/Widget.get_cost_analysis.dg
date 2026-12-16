@@ -116,25 +116,98 @@ map Widget.get_cost_analysis(string quo_data)
 					countryOptions.add({"id":countryOpt.ID.toString(),"name":ifnull(countryOpt.Country_Name,""),"code":ifnull(countryOpt.Country_Code,""),"currency":optCurrency});
 				}
 				contextMap.put("countries",countryOptions);
-				// Header "Cost analysis" picker: every cost analysis created from a CRM deal (latest version of each deal)
-				caOptions = List();
+				// Header "Cost analysis" picker: latest version of each CRM deal, label = Ref - Deal name - Version
+				caRows = List();
+				caDealIds = List();
 				for each  caRec in Estimate[Latest_version == true && Deals_New != null] sort by Project_Reference
 				{
-					caQuoteNo = ifnull(caRec.Quote_No_Books,"").trim();
-					if(caQuoteNo == "")
+					caDealId = caRec.Deals_New.toString().trim();
+					if(caDealId != "" && !caDealIds.contains(caDealId))
 					{
-						caQuoteNo = ifnull(caRec.Quote_No,"");
+						caDealIds.add(caDealId);
 					}
-					caLabel = ifnull(caRec.Project_Reference,"").trim();
-					if(caQuoteNo != "")
+					caRow = Map();
+					caRow.put("id",caRec.ID.toString());
+					caRow.put("ref",ifnull(caRec.Project_Reference,"").trim());
+					caRow.put("version",ifnull(caRec.Version,"").trim());
+					caRow.put("deal",caDealId);
+					caRows.add(caRow);
+				}
+				// Deal names from CRM: one COQL call per 50 deals (same as Widget.project_dashboard)
+				caDealNames = Map();
+				try 
+				{
+					caChunks = List();
+					caChunk = List();
+					for each  caChunkId in caDealIds
 					{
-						caLabel = caLabel + " · " + caQuoteNo + " - " + ifnull(caRec.Version,"");
+						caChunk.add(caChunkId);
+						if(caChunk.size() == 50)
+						{
+							caChunks.add(caChunk);
+							caChunk = List();
+						}
 					}
-					if(caRec.Customer_Name != null)
+					if(caChunk.size() > 0)
 					{
-						caLabel = caLabel + " · " + ifnull(caRec.Customer_Name.Customer_Name,"");
+						caChunks.add(caChunk);
 					}
-					caOptions.add({"value":caRec.ID.toString(),"label":caLabel});
+					caHeaders = Map();
+					caHeaders.put("Content-Type","application/json");
+					for each  caPart in caChunks
+					{
+						caParams = Map();
+						caParams.put("select_query","select id, Deal_Name from Deals where id in (" + caPart.toString(",") + ") limit 0, 200");
+						caRes = invokeurl
+						[
+							url :"https://www.zohoapis.com/crm/v2/coql"
+							type :POST
+							parameters:caParams.toString()
+							headers:caHeaders
+							connection:"z_crm"
+						];
+						caText = ifnull(caRes,"").toString().trim();
+						if(caText != "")
+						{
+							caData = ifnull(caText.toMap().get("data"),List());
+							for each  caDeal in caData
+							{
+								caDealNames.put(ifnull(caDeal.get("id"),"").toString(),ifnull(caDeal.get("Deal_Name"),""));
+							}
+						}
+					}
+				}
+				catch (caCrmError)
+				{
+					info "Widget.get_cost_analysis: deal names not read - " + caCrmError.toString();
+				}
+				caOptions = List();
+				for each  caOpt in caRows
+				{
+					caParts = List();
+					caRef = caOpt.get("ref");
+					caKey = caOpt.get("deal");
+					caName = ifnull(caDealNames.get(caKey),"").trim();
+					caVer = caOpt.get("version");
+					if(caRef != "")
+					{
+						caParts.add(caRef);
+					}
+					if(caName != "" && caName != caRef)
+					{
+						caParts.add(caName);
+					}
+					if(caVer != "")
+					{
+						caParts.add(caVer);
+					}
+					caLabel = caParts.toString(" - ");
+					if(caLabel == "")
+					{
+						caLabel = caOpt.get("id");
+					}
+					caValue = caOpt.get("id");
+					caOptions.add({"value":caValue,"label":caLabel});
 				}
 				contextMap.put("costAnalyses",caOptions);
 				contextMap.put("estimateCountryId",ifnull(estimate.Country,"").toString());

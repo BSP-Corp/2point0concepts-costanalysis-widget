@@ -5,7 +5,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
    options: [{ value, label }]. onChange(value) gets the option's value — the same value the old <select> gave. */
 const SEARCH_FROM = 8;
 
-function PopSelect({ value, options, onChange, placeholder = 'Select', disabled, loading, label, className = 'cell-input', minWidth = 220, valueLabel }) {
+function PopSelect({ value, options, onChange, placeholder = 'Select', disabled, loading, label, className = 'cell-input', minWidth = 220, maxWidth = 340, valueLabel }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -25,7 +25,7 @@ function PopSelect({ value, options, onChange, placeholder = 'Select', disabled,
     if (!trigger.current) return;
     const r = trigger.current.getBoundingClientRect();
     const below = window.innerHeight - r.bottom;
-    const width = Math.min(Math.max(r.width, minWidth), 340, window.innerWidth - 24);
+    const width = Math.min(Math.max(r.width, minWidth), Math.max(340, maxWidth), window.innerWidth - 24);
     const left = Math.max(12, Math.min(r.left, window.innerWidth - width - 12));
     setPos({ left, width, top: below > 300 ? r.bottom + 6 : null, bottom: below > 300 ? null : window.innerHeight - r.top + 6 });
   };
